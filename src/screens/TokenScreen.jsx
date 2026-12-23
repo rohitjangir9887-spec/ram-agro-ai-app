@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { IconBack } from '../components/Icons';
+import { QrCode, Share2, AlertCircle } from 'lucide-react';
+import { AppHeader, PrimaryButton, StatusBadge } from '../components/ui/UiKit';
 import { CROPS_NPK, OFFLINE_DEALERS } from '../data/agriData';
-import { postJson } from '../services/api';
+import { db } from '../db/offlineDb';
 
 export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowToast }) {
-  const [step, setStep] = useState(prefill ? 'form' : 'intro');
+  const t = (hi, en) => (lang === 'en' ? en : hi);
+  const [step, setStep] = useState(prefill ? 3 : 1);
   const [crop, setCrop] = useState(prefill?.crop || 'गेहूँ');
   const [landArea, setLandArea] = useState(prefill?.area || 2);
   const [unit, setUnit] = useState(prefill?.unit || 'बीघा');
@@ -14,24 +16,24 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
   const [dealerId, setDealerId] = useState(OFFLINE_DEALERS[0].id);
   const [token, setToken] = useState(null);
   const [qrUrl, setQrUrl] = useState('');
+  const [history, setHistory] = useState([]);
+
+  useEffect(() => {
+    db.tokens.orderBy('id').reverse().toArray().then(setHistory).catch(() => {});
+  }, [token]);
 
   useEffect(() => {
     if (!token) return;
-    const payload = JSON.stringify({
-      app: 'Ram Agro AI',
-      code: token.tokenCode,
-      farmer: token.farmerName,
-      crop: token.crop,
-      item: token.fertilizerName,
-      bags: token.bags,
-      dealer: token.dealerName,
-    });
-    QRCode.toDataURL(payload, { width: 220, margin: 1 }).then(setQrUrl).catch(() => {});
+    QRCode.toDataURL(JSON.stringify({ app: 'Ram Agro AI', type: 'LOCAL_ESTIMATE_TOKEN', ...token }), { width: 220, margin: 1 })
+      .then(setQrUrl)
+      .catch(() => {});
   }, [token]);
 
+  const dealer = OFFLINE_DEALERS.find((d) => d.id === dealerId) || OFFLINE_DEALERS[0];
+
   const generate = async () => {
-    const dealer = OFFLINE_DEALERS.find((d) => d.id === dealerId) || OFFLINE_DEALERS[0];
-    const body = {
+    const entry = {
+      tokenCode: `LOCAL-${Math.floor(100000 + Math.random() * 899999)}`,
       farmerName,
       crop,
       landArea: Number(landArea),
@@ -40,124 +42,137 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
       bags: Number(bags),
       dealerName: dealer.name,
       dealerAddress: dealer.address,
+      status: 'स्थानीय टोकन',
+      createdAt: new Date().toISOString(),
     };
-    const res = await postJson('/api/tokens', body);
-    const created = res?.item || { ...body, tokenCode: `RAM-${Math.floor(100000 + Math.random() * 899999)}`, status: 'सक्रिय' };
-    setToken(created);
-    setStep('done');
-    onShowToast(lang === 'hi' ? 'खाद QR टोकन तैयार है ✓' : 'QR Token ready');
+    await db.tokens.add(entry).catch(() => {});
+    setToken(entry);
+    setStep(5);
+    onShowToast(t('स्थानीय QR टोकन तैयार हुआ', 'Local QR token generated'));
   };
-
-  if (step === 'intro') {
-    const steps = [
-      ['1. खेत और फसल जोड़ें', 'Add land and crop details'],
-      ['2. खाद की मात्रा चुनें', 'Select quantity of fertilizer'],
-      ['3. नज़दीकी विक्रेता चुनें', 'Choose nearby Retailer / PACS'],
-      ['4. QR कोड / टोकन बनाएँ', 'Generate your QR Code / Token'],
-    ];
-    return (
-      <div className="screen-in" style={{ background: 'linear-gradient(180deg,#0E7A4B,#11633F)', color: '#fff', borderRadius: 28, padding: 20, minHeight: 'calc(100dvh - 120px)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-        <div>
-          <div className="row-between">
-            <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-            <span className="badge treated">{lang === 'hi' ? 'मुफ़्त सेवा' : 'Free'}</span>
-          </div>
-          <div style={{ textAlign: 'center', margin: '18px 0 20px' }}>
-            <div style={{ width: 64, height: 64, borderRadius: 99, background: '#fff', margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30 }}>🎫</div>
-            <h2 style={{ fontSize: 22, fontWeight: 800 }}>{lang === 'hi' ? 'यह कैसे काम करता है' : 'How It Works'}</h2>
-            <p style={{ fontSize: 13, opacity: 0.9, marginTop: 4 }}>{lang === 'hi' ? 'खाद खरीदने का आसान 4-स्टेप तरीका' : 'Your simplified journey to buy Fertilizer'}</p>
-          </div>
-          <div style={{ background: 'rgba(255,255,255,0.12)', borderRadius: 22, padding: 16, display: 'flex', flexDirection: 'column', gap: 15 }}>
-            {steps.map(([hi, en], i) => (
-              <div key={i} className="row" style={{ gap: 12 }}>
-                <span style={{ width: 34, height: 34, borderRadius: 99, background: '#22C55E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, flexShrink: 0 }}>{i + 1}</span>
-                <span style={{ fontSize: 14, fontWeight: 700 }}>{lang === 'hi' ? hi : en}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <button onClick={() => setStep('form')} className="spring-btn" style={{ marginTop: 22, height: 50, borderRadius: 99, background: '#fff', color: '#14532D', fontWeight: 800, fontSize: 15 }}>
-          {lang === 'hi' ? 'आगे बढ़ें →' : 'Continue →'}
-        </button>
-      </div>
-    );
-  }
-
-  if (step === 'done' && token) {
-    return (
-      <div className="stack screen-in">
-        <div className="page-top">
-          <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-          <h2 className="page-title">{lang === 'hi' ? 'आपका खाद टोकन' : 'Your QR Token'}</h2>
-          <div style={{ width: 36 }} />
-        </div>
-        <div className="card" style={{ textAlign: 'center', padding: 22 }}>
-          <span className="badge treated">● {token.status}</span>
-          <div style={{ fontSize: 22, fontWeight: 800, color: '#14532D', margin: '10px 0 4px' }}>{token.tokenCode}</div>
-          <p style={{ fontSize: 12, color: '#64748B', fontWeight: 600 }}>{token.dealerName}</p>
-          {qrUrl && <img src={qrUrl} alt="QR Token" style={{ width: 200, height: 200, margin: '16px auto', borderRadius: 16, border: '4px solid #ECFDF3' }} />}
-          <div style={{ background: '#F8FAFC', borderRadius: 16, padding: 12, fontSize: 13, fontWeight: 700, textAlign: 'left', lineHeight: 1.7 }}>
-            <div>👤 {token.farmerName}</div>
-            <div>🌾 {token.crop} · {token.landArea} {token.unit}</div>
-            <div>📦 {token.fertilizerName} × {token.bags}</div>
-            <div>📍 {token.dealerAddress}</div>
-          </div>
-          <button onClick={() => setStep('form')} className="spring-btn btn-soft" style={{ marginTop: 14 }}>
-            + {lang === 'hi' ? 'नया टोकन बनाएँ' : 'New Token'}
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="stack screen-in">
-      <div className="page-top">
-        <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-        <h2 className="page-title">{lang === 'hi' ? 'खाद QR टोकन बुकिंग' : 'Book Fertilizer Token'}</h2>
-        <div style={{ width: 36 }} />
-      </div>
-      <div className="card stack-sm">
-        <label style={{ fontSize: 12.5, fontWeight: 800 }}>{lang === 'hi' ? 'फ़सल चुनें' : 'Crop'}</label>
-        <select className="select-field" value={crop} onChange={(e) => setCrop(e.target.value)}>
-          {CROPS_NPK.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-        </select>
+      <AppHeader title={t('खाद QR टोकन', 'Fertilizer QR Token')} onBack={onBack} />
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+      <div className="ra-card yellow-pale row" style={{ alignItems: 'flex-start', padding: '10px 12px' }}>
+        <AlertCircle size={16} color="var(--warning)" style={{ flexShrink: 0, marginTop: 2 }} />
+        <span style={{ fontSize: 12, color: 'var(--warning)', lineHeight: 1.45 }}>
+          {t('यह आपके फ़ोन में बना स्थानीय संदर्भ टोकन है — सरकारी बुकिंग या स्टॉक गारंटी नहीं।', 'This is a local reference token stored on-device — not an official government booking.')}
+        </span>
+      </div>
+
+      {step <= 4 && (
+        <div className="grid-4" style={{ gap: 6 }}>
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} style={{ height: 5, borderRadius: 99, background: n <= step ? 'var(--primary)' : 'var(--border)' }} />
+          ))}
+        </div>
+      )}
+
+      {step === 1 && (
+        <section className="ra-card stack-sm">
+          <div className="ra-card-title">{t('चरण 1: खेत व फ़सल', 'Step 1: Farm & Crop')}</div>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 800 }}>{lang === 'hi' ? 'क्षेत्रफल' : 'Land Size'}</label>
-            <input className="input-field" type="number" value={landArea} onChange={(e) => setLandArea(e.target.value)} />
-          </div>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 800 }}>{lang === 'hi' ? 'इकाई' : 'Unit'}</label>
-            <select className="select-field" value={unit} onChange={(e) => setUnit(e.target.value)}>
-              <option value="बीघा">बीघा</option>
-              <option value="एकड़">एकड़</option>
-              <option value="हेक्टेयर">हेक्टेयर</option>
+            <label className="ra-label">{t('फ़सल', 'Crop')}</label>
+            <select className="ra-select" value={crop} onChange={(e) => setCrop(e.target.value)}>
+              {CROPS_NPK.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
             </select>
           </div>
-        </div>
+          <div className="grid-2">
+            <div><label className="ra-label">{t('क्षेत्रफल', 'Area')}</label><input className="ra-input" type="number" min="0.5" step="0.5" value={landArea} onChange={(e) => setLandArea(e.target.value)} /></div>
+            <div><label className="ra-label">{t('इकाई', 'Unit')}</label><select className="ra-select" value={unit} onChange={(e) => setUnit(e.target.value)}><option>बीघा</option><option>एकड़</option><option>हेक्टेयर</option></select></div>
+          </div>
+          <PrimaryButton onClick={() => setStep(2)}>{t('आगे बढ़ें', 'Next')}</PrimaryButton>
+        </section>
+      )}
 
-        <label style={{ fontSize: 12.5, fontWeight: 800 }}>{lang === 'hi' ? 'खाद चुनें' : 'Fertilizer'}</label>
-        <select className="select-field" value={fertilizer} onChange={(e) => setFertilizer(e.target.value)}>
-          <option>यूरिया (45 kg बोरी)</option>
-          <option>DAP (50 kg बोरी)</option>
-          <option>IFFCO नैनो यूरिया (500 ml)</option>
-          <option>NPK 19:19:19 (1 kg)</option>
-        </select>
+      {step === 2 && (
+        <section className="ra-card stack-sm">
+          <div className="ra-card-title">{t('चरण 2: खाद व मात्रा', 'Step 2: Fertilizer & Qty')}</div>
+          <div>
+            <label className="ra-label">{t('खाद चुनें', 'Fertilizer')}</label>
+            <select className="ra-select" value={fertilizer} onChange={(e) => setFertilizer(e.target.value)}>
+              <option>यूरिया (45 kg बोरी)</option>
+              <option>DAP (50 kg बोरी)</option>
+              <option>IFFCO नैनो यूरिया (500 ml)</option>
+              <option>NPK 19:19:19 (1 kg)</option>
+            </select>
+          </div>
+          <div>
+            <label className="ra-label">{t('संख्या', 'Quantity')}</label>
+            <input className="ra-input" type="number" min="1" max="50" value={bags} onChange={(e) => setBags(e.target.value)} />
+          </div>
+          <div className="grid-2">
+            <PrimaryButton variant="outline" onClick={() => setStep(1)}>{t('पीछे', 'Back')}</PrimaryButton>
+            <PrimaryButton onClick={() => setStep(3)}>{t('आगे बढ़ें', 'Next')}</PrimaryButton>
+          </div>
+        </section>
+      )}
 
-        <label style={{ fontSize: 12.5, fontWeight: 800 }}>{lang === 'hi' ? 'बोरी संख्या' : 'Quantity (Bags)'}</label>
-        <input className="input-field" type="number" min="1" max="50" value={bags} onChange={(e) => setBags(e.target.value)} />
+      {step === 3 && (
+        <section className="ra-card stack-sm">
+          <div className="ra-card-title">{t('चरण 3: नज़दीकी डीलर चुनें', 'Step 3: Select Dealer')}</div>
+          {OFFLINE_DEALERS.map((d) => (
+            <button
+              key={d.id}
+              onClick={() => setDealerId(d.id)}
+              className={`btn-reset ra-card ${dealerId === d.id ? 'sage' : ''}`}
+              style={{ textAlign: 'left', border: dealerId === d.id ? '1.5px solid var(--primary)' : '1px solid var(--border)', padding: 11 }}
+            >
+              <div style={{ fontWeight: 600, fontSize: 13.5 }}>{d.name}</div>
+              <div className="ra-meta">{d.type} · {d.distance}</div>
+            </button>
+          ))}
+          <div className="grid-2">
+            <PrimaryButton variant="outline" onClick={() => setStep(2)}>{t('पीछे', 'Back')}</PrimaryButton>
+            <PrimaryButton onClick={() => setStep(4)}>{t('समीक्षा करें', 'Review')}</PrimaryButton>
+          </div>
+        </section>
+      )}
 
-        <label style={{ fontSize: 12.5, fontWeight: 800 }}>{lang === 'hi' ? 'नज़दीकी विक्रेता / PACS' : 'Select Retailer / PACS'}</label>
-        <select className="select-field" value={dealerId} onChange={(e) => setDealerId(e.target.value)}>
-          {OFFLINE_DEALERS.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.distance})</option>)}
-        </select>
+      {step === 4 && (
+        <section className="ra-card sage stack-sm">
+          <div className="ra-card-title">{t('चरण 4: विवरण जाँचें', 'Step 4: Review')}</div>
+          <div className="ra-card stack-xs" style={{ fontSize: 13.5 }}>
+            <div><strong>{t('किसान', 'Farmer')}:</strong> {farmerName}</div>
+            <div><strong>{t('फ़सल', 'Crop')}:</strong> {crop} ({landArea} {unit})</div>
+            <div><strong>{t('खाद', 'Fertilizer')}:</strong> {fertilizer} × {bags}</div>
+            <div><strong>{t('डीलर', 'Dealer')}:</strong> {dealer.name}</div>
+          </div>
+          <div className="grid-2">
+            <PrimaryButton variant="outline" onClick={() => setStep(3)}>{t('बदलें', 'Edit')}</PrimaryButton>
+            <PrimaryButton onClick={generate}><QrCode size={16} /> {t('QR बनाएँ', 'Generate QR')}</PrimaryButton>
+          </div>
+        </section>
+      )}
 
-        <button onClick={generate} className="spring-btn btn-primary" style={{ marginTop: 6 }}>
-          🎫 {lang === 'hi' ? 'QR कोड / टोकन बनाएँ' : 'Generate QR Token'}
-        </button>
-      </div>
+      {step === 5 && token && (
+        <section className="ra-card stack-sm" style={{ textAlign: 'center' }}>
+          <div style={{ margin: '0 auto' }}><StatusBadge tone="warning">{token.status}</StatusBadge></div>
+          <div className="tabular" style={{ fontSize: 20, fontWeight: 700, color: 'var(--primary)' }}>{token.tokenCode}</div>
+          {qrUrl && <img src={qrUrl} alt="Local QR Token" style={{ width: 196, height: 196, margin: '6px auto', borderRadius: 12, border: '1px solid var(--border)' }} />}
+          <div className="ra-card-sub">{token.crop} · {token.fertilizerName} × {token.bags}</div>
+          <div className="grid-2">
+            <PrimaryButton variant="outline" compact onClick={() => setStep(1)}>{t('नया टोकन', 'New Token')}</PrimaryButton>
+            <PrimaryButton compact onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`Ram Agro AI Local Token: ${token.tokenCode}\n${token.fertilizerName} x ${token.bags}\nDealer: ${token.dealerName}`)}`, '_blank')}>
+              <Share2 size={15} /> {t('शेयर', 'Share')}
+            </PrimaryButton>
+          </div>
+        </section>
+      )}
+
+      {history.length > 0 && (
+        <section className="ra-card stack-xs">
+          <div className="ra-card-title">{t('सहेजे गए स्थानीय टोकन', 'Saved Local Tokens')}</div>
+          {history.slice(0, 4).map((h) => (
+            <div key={h.id || h.tokenCode} className="ra-row-item">
+              <div><div style={{ fontWeight: 600, fontSize: 13.5 }}>{h.tokenCode}</div><div className="ra-meta">{h.fertilizerName} × {h.bags}</div></div>
+              <StatusBadge tone="neutral">{t('स्थानीय', 'Local')}</StatusBadge>
+            </div>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

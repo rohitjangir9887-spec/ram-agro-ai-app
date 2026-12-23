@@ -1,10 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { IconBack, IconSpeaker, SunCloudAnimated } from '../components/Icons';
-import { speakHindi, stopSpeaking } from '../services/api';
+import {
+  MapPin,
+  Droplets,
+  Wind,
+  CloudRain,
+  Sun,
+  Sunrise,
+  Sunset,
+  ExternalLink,
+  AlertTriangle,
+  Search,
+} from 'lucide-react';
+import { AppHeader, AudioControls, StatusBadge, SectionHeader } from '../components/ui/UiKit';
+import { WeatherGlyph, WheatIcon } from '../components/AgriIcons';
 import { buildHonestWeatherSummary } from '../services/zeroCostApis';
+import { speakHindi, stopSpeaking } from '../services/api';
 
-export default function WeatherScreen({ lang, locationName, weather, onBack, onShowToast }) {
+export default function WeatherScreen({ lang, locationName, weather, onBack, onSearchLocation, onShowToast }) {
+  const t = (hi, en) => (lang === 'en' ? en : hi);
   const [speaking, setSpeaking] = useState(false);
+  const [range, setRange] = useState('6day');
+  const [placeQuery, setPlaceQuery] = useState('');
   const [dailyAlert, setDailyAlert] = useState(() => localStorage.getItem('ram_agro_weather_alert') === '1');
 
   const summary = buildHonestWeatherSummary({
@@ -25,94 +41,161 @@ export default function WeatherScreen({ lang, locationName, weather, onBack, onS
     speakHindi(summary, lang, () => setSpeaking(false));
   };
 
-  const toggleDailyAlert = () => {
+  const toggleAlert = () => {
     const next = !dailyAlert;
     setDailyAlert(next);
     localStorage.setItem('ram_agro_weather_alert', next ? '1' : '0');
-    onShowToast(next ? (lang === 'hi' ? 'दैनिक मौसम सूचना चालू ✓' : 'Daily alert enabled') : (lang === 'hi' ? 'सूचना बंद की गई' : 'Alerts paused'));
+    onShowToast(next ? t('दैनिक मौसम सूचना प्राथमिकता सेव हुई', 'Daily alert preference saved') : t('दैनिक मौसम सूचना बंद', 'Daily alert disabled'));
   };
+
+  const submitSearch = () => {
+    const q = placeQuery.trim();
+    if (!q) return;
+    onSearchLocation?.(q);
+  };
+
+  const days = range === '4day' ? (weather.forecast || []).slice(0, 4) : (weather.forecast || []);
 
   return (
     <div className="stack screen-in">
-      <div className="page-top">
-        <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-        <h2 className="page-title">{lang === 'hi' ? 'मौसम और सारांश' : 'Weather & Summary'}</h2>
-        <div style={{ width: 36 }} />
+      <AppHeader title={t('मौसम विवरण', 'Weather Details')} onBack={onBack} />
+
+      {/* Location search */}
+      <div className="ra-search">
+        <Search size={17} color="var(--text-muted)" />
+        <input
+          value={placeQuery}
+          onChange={(e) => setPlaceQuery(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && submitSearch()}
+          placeholder={t('शहर या गाँव खोजें (जैसे सीकर, जयपुर)...', 'Search city or village...')}
+        />
+        <button onClick={submitSearch} className="btn-reset ra-section-link">{t('खोजें', 'Go')}</button>
       </div>
 
-      <div className="weather-hero">
-        <div className="row-between">
+      {/* Main Weather Overview */}
+      <section className="ra-weather-card">
+        <div className="row-between" style={{ alignItems: 'flex-start' }}>
           <div>
-            <div style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.95 }}>{locationName}</div>
-            <div className="weather-temp" style={{ fontSize: 44, marginTop: 4 }}>{weather.temp}°C</div>
-            <div className="weather-cond">
-              {weather.maxTemp}° / {weather.minTemp}° · {lang === 'hi' ? `सूर्यास्त ${weather.sunset}` : `Sunset ${weather.sunset}`}
+            <div className="row" style={{ gap: 5, fontSize: 13.5, fontWeight: 700 }}>
+              <MapPin size={14} color="var(--primary)" /> {locationName}
             </div>
-            <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 700 }}>
-              🌧️ {weather.rainProb}% · 🌬️ {weather.wind} km/h{weather.soilMoisture != null ? ` · 🌱 ${weather.soilMoisture}%` : ''}
+            <div className="ra-weather-temp tabular" style={{ marginTop: 6 }}>{weather.temp}°C</div>
+            <div className="ra-card-sub">
+              {weather.condition} · {t(`महसूस ${weather.feelsLike}°C`, `Feels ${weather.feelsLike}°C`)}
             </div>
-            <div style={{ marginTop: 4, fontSize: 10, opacity: 0.85 }}>स्रोत: {weather.source || 'MET Norway (Free)'}</div>
           </div>
-          <SunCloudAnimated size={74} />
+          <div style={{ textAlign: 'right' }}>
+            <WeatherGlyph condition={weather.condition} size={46} />
+            <div style={{ marginTop: 6 }}>
+              <StatusBadge tone={weather.live ? 'success' : 'warning'}>
+                {weather.live ? t('पूर्वानुमान (Live)', 'Live Forecast') : t('कैश डेटा', 'Cached')}
+              </StatusBadge>
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* Zero-error honest summary card */}
-      <div className="card stack-sm" style={{ border: '1.5px solid #BFDBFE' }}>
+        <div className="ra-wx-metrics">
+          <div><div className="ra-wx-metric-lbl"><Droplets size={12} />{t('नमी', 'Humidity')}</div><div className="ra-wx-metric-val tabular">{weather.humidity}%</div></div>
+          <div><div className="ra-wx-metric-lbl"><Wind size={12} />{t('हवा', 'Wind')}</div><div className="ra-wx-metric-val tabular">{weather.wind} km/h</div></div>
+          <div><div className="ra-wx-metric-lbl"><WheatIcon size={12} />{t('मिट्टी', 'Soil*')}</div><div className="ra-wx-metric-val tabular">{weather.soilMoisture != null ? `${weather.soilMoisture}%` : t('अनुपलब्ध', 'N/A')}</div></div>
+          <div><div className="ra-wx-metric-lbl"><CloudRain size={12} />{t('बारिश', 'Rain')}</div><div className="ra-wx-metric-val tabular">{weather.rainProb}%</div></div>
+        </div>
+
+        <div className="row-between" style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(24,26,23,0.08)', fontSize: 12 }}>
+          <span className="row" style={{ gap: 4 }}><Sunrise size={14} /> {weather.sunrise || '—'}</span>
+          <span className="row" style={{ gap: 4 }}><Sunset size={14} /> {weather.sunset || '—'}</span>
+          <span className="row" style={{ gap: 4 }}><Sun size={14} /> {weather.maxTemp}° / {weather.minTemp}°</span>
+        </div>
+      </section>
+
+      {/* AI Weather Summary */}
+      <section className="ra-card stack-sm">
         <div className="row-between">
-          <div className="row" style={{ gap: 7 }}>
-            <span style={{ fontSize: 17 }}>✨</span>
-            <h3 style={{ fontSize: 15, fontWeight: 800 }}>{lang === 'hi' ? 'खेती सारांश' : 'Farming Summary'}</h3>
-          </div>
-          <button onClick={toggleSpeak} className="spring-btn" style={{ background: speaking ? '#16924A' : '#EFF6FF', color: speaking ? '#fff' : '#1D4ED8', padding: '6px 13px', borderRadius: 99, fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-            {speaking ? <span className="eq-bars"><span /><span /><span /><span /></span> : <IconSpeaker size={15} />}
-            {speaking ? (lang === 'hi' ? 'रोकें' : 'Stop') : (lang === 'hi' ? 'सुनें' : 'Listen')}
-          </button>
+          <h2 className="ra-card-title">{t('खेती मौसम सारांश', 'Farming Weather Summary')}</h2>
+          <AudioControls speaking={speaking} onToggle={toggleSpeak} labelListen={t('सुनें', 'Listen')} labelStop={t('रोकें', 'Stop')} />
         </div>
-        <p style={{ fontSize: 13.5, lineHeight: 1.65, color: '#334155', whiteSpace: 'pre-wrap' }}>{summary}</p>
-      </div>
+        <p style={{ fontSize: 13.5, color: 'var(--text-2)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{summary}</p>
+        <div className="ra-meta">
+          {t('नोट: स्प्रे की अनुकूलता केवल मौसम पर आधारित है — दवा निर्णय फ़सल जाँच के बाद लें।', 'Note: Spray suitability reflects weather only; base treatment on verified crop diagnosis.')}
+        </div>
+      </section>
 
-      <div className="card row-between" style={{ padding: '13px 15px' }}>
-        <span style={{ fontSize: 13, fontWeight: 700 }}>{lang === 'hi' ? 'इसे दैनिक सूचना के रूप में प्राप्त करें' : 'Daily alert'}</span>
-        <button onClick={toggleDailyAlert} className="spring-btn" style={{ width: 48, height: 28, borderRadius: 99, background: dailyAlert ? '#16924A' : '#CBD5E1', padding: 3, display: 'flex', justifyContent: dailyAlert ? 'flex-end' : 'flex-start' }}>
-          <span style={{ width: 22, height: 22, borderRadius: 99, background: '#fff', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }} />
-        </button>
-      </div>
-
-      <div>
-        <h3 className="section-title" style={{ marginBottom: 9 }}>{lang === 'hi' ? 'अगले 6 दिन' : 'Next 6 Days'}</h3>
-        <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6, textAlign: 'center', padding: '14px 8px' }}>
-          {(weather.forecast || []).map((d, i) => (
-            <div key={i}>
-              <div style={{ fontSize: 11.5, fontWeight: 800, color: '#475569' }}>{d.day}</div>
-              <div style={{ fontSize: 22, margin: '8px 0' }}>{d.icon}</div>
-              <div style={{ fontSize: 12.5, fontWeight: 800 }}>{d.max}°</div>
-              <div style={{ fontSize: 10.5, color: '#64748B', fontWeight: 600 }}>{d.rainProb}%</div>
+      {/* Forecast Toggle */}
+      <section className="ra-card stack-sm">
+        <div className="row-between">
+          <h2 className="ra-card-title">{t('दैनिक पूर्वानुमान', 'Forecast')}</h2>
+          <div className="ra-seg" style={{ width: 150 }}>
+            <button className={range === '4day' ? 'active' : ''} onClick={() => setRange('4day')}>{t('4 दिन', '4-Day')}</button>
+            <button className={range === '6day' ? 'active' : ''} onClick={() => setRange('6day')}>{t('6 दिन', '6-Day')}</button>
+          </div>
+        </div>
+        <div>
+          {days.map((d, i) => (
+            <div key={i} className="ra-row-item">
+              <div style={{ width: 52, fontWeight: 600 }}>{d.day}</div>
+              <div className="row" style={{ gap: 6, color: 'var(--text-2)', fontSize: 12.5 }}>
+                <CloudRain size={14} /> <span className="tabular">{d.rainProb}%</span>
+              </div>
+              <div className="tabular" style={{ fontWeight: 700, fontSize: 14 }}>
+                {d.max}° <span className="ra-meta" style={{ fontWeight: 400 }}>/ {d.min}°</span>
+              </div>
             </div>
           ))}
         </div>
+      </section>
+
+      {/* Weather Data Transparency Legend */}
+      <section className="ra-card sand stack-xs">
+        <div className="ra-card-title" style={{ fontSize: 13.5 }}>{t('डेटा स्रोत व पारदर्शिता', 'Data Sources')}</div>
+        <div className="ra-card-sub">
+          • {t('पूर्वानुमान स्रोत', 'Forecast')}: <strong>{weather.source || 'MET Norway (api.met.no)'}</strong><br />
+          • {t('*मिट्टी नमी अनुमानित है (जहाँ उपलब्ध हो); वास्तविक जाँच खेत में करें।', '*Soil moisture is estimated where available; verify in field.')}
+        </div>
+      </section>
+
+      {/* Daily alert toggle */}
+      <div className="ra-card row-between">
+        <div>
+          <div className="ra-card-title" style={{ fontSize: 14 }}>{t('दैनिक मौसम सूचना', 'Daily Weather Alert')}</div>
+          <div className="ra-meta">{t('स्थानीय रिमाइंडर प्राथमिकता', 'Local reminder preference')}</div>
+        </div>
+        <button
+          onClick={toggleAlert}
+          className="btn-reset"
+          style={{
+            width: 48, height: 28, borderRadius: 99, padding: 3,
+            background: dailyAlert ? 'var(--primary)' : 'var(--border)',
+            display: 'flex', justifyContent: dailyAlert ? 'flex-end' : 'flex-start',
+          }}
+          aria-pressed={dailyAlert}
+        >
+          <span style={{ width: 22, height: 22, borderRadius: 99, background: '#fff' }} />
+        </button>
       </div>
 
-      <div className="card stack-sm">
-        <h3 className="section-title">{lang === 'hi' ? 'छिड़काव का समय' : 'Spray Window'}</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center' }}>
-          <div style={{ background: weather.sprayOk ? '#ECFDF3' : '#FFF1F2', borderRadius: 16, padding: 10 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: weather.sprayOk ? '#15803D' : '#BE123C' }}>6–9 AM</div>
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginTop: 3 }}>{weather.sprayOk ? (lang === 'hi' ? 'उत्तम' : 'Good') : (lang === 'hi' ? 'सावधान' : 'Caution')}</div>
+      {/* Spray Suitability Windows */}
+      <section>
+        <SectionHeader title={t('मौसम के अनुसार स्प्रे समय', 'Weather Spray Suitability')} />
+        <div className="grid-3">
+          <div className={`ra-card ${weather.sprayOk ? 'mint' : 'peach'}`} style={{ textAlign: 'center', padding: 10 }}>
+            <div className="tabular" style={{ fontSize: 13, fontWeight: 700 }}>6–9 AM</div>
+            <div className="ra-meta" style={{ marginTop: 2 }}>{weather.sprayOk ? t('अनुकूल', 'Suitable') : t('सावधान', 'Caution')}</div>
           </div>
-          <div style={{ background: '#FFFBEB', borderRadius: 16, padding: 10 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#B45309' }}>12–3 PM</div>
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginTop: 3 }}>{lang === 'hi' ? 'तेज़ धूप' : 'Avoid'}</div>
+          <div className="ra-card yellow-pale" style={{ textAlign: 'center', padding: 10 }}>
+            <div className="tabular" style={{ fontSize: 13, fontWeight: 700 }}>12–3 PM</div>
+            <div className="ra-meta" style={{ marginTop: 2 }}>{t('तेज़ धूप', 'Avoid')}</div>
           </div>
-          <div style={{ background: '#ECFDF3', borderRadius: 16, padding: 10 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#15803D' }}>4–6 PM</div>
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginTop: 3 }}>{lang === 'hi' ? 'अच्छा' : 'Good'}</div>
+          <div className="ra-card mint" style={{ textAlign: 'center', padding: 10 }}>
+            <div className="tabular" style={{ fontSize: 13, fontWeight: 700 }}>4–6 PM</div>
+            <div className="ra-meta" style={{ marginTop: 2 }}>{t('उपयुक्त', 'Good')}</div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <a href="https://mausam.imd.gov.in/" target="_blank" rel="noreferrer" className="spring-btn btn-soft" style={{ textDecoration: 'none' }}>
-        ⚠️ {lang === 'hi' ? 'आधिकारिक IMD जिला चेतावनी देखें ›' : 'Official IMD District Alerts ›'}
+      <a href="https://mausam.imd.gov.in/" target="_blank" rel="noreferrer" className="ra-btn soft">
+        <AlertTriangle size={16} />
+        <span>{t('आधिकारिक IMD जिला चेतावनी', 'Official IMD District Alerts')}</span>
+        <ExternalLink size={14} />
       </a>
     </div>
   );

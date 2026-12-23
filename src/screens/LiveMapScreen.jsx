@@ -1,13 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import QRCode from 'qrcode';
-import { IconBack } from '../components/Icons';
+import {
+  ChevronLeft,
+  Undo2,
+  Trash2,
+  Crosshair,
+  Plus,
+  Minus,
+  QrCode,
+  CloudRain,
+  Bell,
+  Store,
+  Search,
+} from 'lucide-react';
 import { OUTBREAK_ALERTS, OFFLINE_DEALERS } from '../data/agriData';
 import { fetchRainViewerTileUrl, postJson } from '../services/api';
 import { computeTurfFieldArea, BIGHA_PRESETS } from '../services/zeroCostApis';
 import { db } from '../db/offlineDb';
+import { PrimaryButton, StatusBadge } from '../components/ui/UiKit';
 
 export default function LiveMapScreen({ lang, coords, initialMeasure = false, onBack, onUseAreaForCalc, onShowToast }) {
+  const t = (hi, en) => (lang === 'en' ? en : hi);
   const mapEl = useRef(null);
   const mapRef = useRef(null);
   const rainLayerRef = useRef(null);
@@ -21,13 +35,14 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
   const [showDealers, setShowDealers] = useState(true);
   const [measureMode, setMeasureMode] = useState(initialMeasure);
   const [bighaType, setBighaType] = useState('pucca');
+  const [farmName, setFarmName] = useState('');
+  const [farmCrop, setFarmCrop] = useState('गेहूँ');
   const [points, setPoints] = useState([]);
-  const [plotQr, setPlotQr] = useState(null); // { code, qrUrl, area }
+  const [plotQr, setPlotQr] = useState(null);
+  const [placeQ, setPlaceQ] = useState('');
 
   const measureRef = useRef(measureMode);
   measureRef.current = measureMode;
-
-  // Exact Turf.js geodesic calculation!
   const area = computeTurfFieldArea(points, bighaType);
 
   useEffect(() => {
@@ -36,23 +51,17 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
     const map = L.map(mapEl.current, { zoomControl: false }).setView(center, 12);
     mapRef.current = map;
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '© OpenStreetMap',
-    }).addTo(map);
-
-    L.circleMarker(center, { radius: 8, fillColor: '#16924A', color: '#fff', weight: 3, fillOpacity: 1 })
-      .addTo(map)
-      .bindPopup(lang === 'hi' ? 'आपकी GPS लोकेशन' : 'Your GPS Location');
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+    L.circleMarker(center, { radius: 7, fillColor: '#176B43', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(map).bindPopup(t('आपकी लोकेशन', 'Your Location'));
 
     const alertGroup = L.layerGroup().addTo(map);
     alertGroupRef.current = alertGroup;
     OUTBREAK_ALERTS.forEach((a) => {
       const icon = L.divIcon({
         className: '',
-        html: `<div class="alert-marker-wrap"><span class="alert-marker-ring"></span><span class="alert-marker-core">!</span></div>`,
-        iconSize: [34, 34],
-        iconAnchor: [17, 17],
+        html: '<div class="ra-map-pin-alert"><span class="ra-map-pin-ring"></span><span class="ra-map-pin-core">!</span></div>',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
       });
       L.marker([a.lat, a.lng], { icon }).addTo(alertGroup).bindPopup(`<b>${a.name}</b><br/>${a.village} (${a.dist})`);
     });
@@ -62,15 +71,14 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
     OFFLINE_DEALERS.forEach((d) => {
       const icon = L.divIcon({
         className: '',
-        html: `<div style="width:28px;height:28px;border-radius:99px;background:#fff;border:2.5px solid #0284C7;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 3px 8px rgba(0,0,0,0.2)">🏪</div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
+        html: '<div style="width:22px;height:22px;border-radius:99px;background:#225A97;border:2px solid #fff;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center">D</div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
       });
-      L.marker([d.lat, d.lng], { icon }).addTo(dealerGroup).bindPopup(`<b>${d.name}</b><br/>${d.address}<br/>📞 ${d.phone}`);
+      L.marker([d.lat, d.lng], { icon }).addTo(dealerGroup).bindPopup(`<b>${d.name}</b><br/>${d.address}`);
     });
 
-    polyRef.current = L.polygon([], { color: '#15803D', fillColor: '#22C55E', fillOpacity: 0.28, weight: 3 }).addTo(map);
-
+    polyRef.current = L.polygon([], { color: '#176B43', fillColor: '#176B43', fillOpacity: 0.16, weight: 2.5 }).addTo(map);
     map.on('click', (e) => {
       if (!measureRef.current) return;
       setPoints((prev) => [...prev, { lat: e.latlng.lat, lng: e.latlng.lng }]);
@@ -84,7 +92,7 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
     polyRef.current.setLatLngs(points.map((p) => [p.lat, p.lng]));
     dotsRef.current.forEach((d) => d.remove());
     dotsRef.current = points.map((p) =>
-      L.circleMarker([p.lat, p.lng], { radius: 6, fillColor: '#15803D', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(mapRef.current)
+      L.circleMarker([p.lat, p.lng], { radius: 5, fillColor: '#176B43', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(mapRef.current)
     );
   }, [points]);
 
@@ -100,146 +108,141 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
 
   useEffect(() => {
     if (!mapRef.current) return;
-    if (!showRain) {
-      if (rainLayerRef.current) { rainLayerRef.current.remove(); rainLayerRef.current = null; }
-      return;
-    }
+    if (!showRain) { if (rainLayerRef.current) { rainLayerRef.current.remove(); rainLayerRef.current = null; } return; }
     fetchRainViewerTileUrl().then((url) => {
-      if (!url || !mapRef.current) {
-        onShowToast(lang === 'hi' ? 'बारिश रडार अभी उपलब्ध नहीं' : 'Rain radar unavailable');
-        return;
-      }
+      if (!url || !mapRef.current) { onShowToast(t('बारिश रडार उपलब्ध नहीं', 'Rain radar unavailable')); return; }
       rainLayerRef.current = L.tileLayer(url, { opacity: 0.55, zIndex: 4 }).addTo(mapRef.current);
     });
   }, [showRain]);
 
-  const addLiveGpsPoint = () => {
-    if (!navigator.geolocation) {
-      onShowToast(lang === 'hi' ? 'GPS उपलब्ध नहीं है' : 'GPS unavailable');
-      return;
+  const searchPlace = async () => {
+    if (!placeQ.trim()) return;
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(placeQ)}`);
+      const j = await r.json();
+      if (j?.[0]) {
+        mapRef.current?.setView([Number(j[0].lat), Number(j[0].lon)], 13);
+      } else {
+        onShowToast(t('स्थान नहीं मिला', 'Place not found'));
+      }
+    } catch {
+      onShowToast(t('खोज अभी उपलब्ध नहीं', 'Search unavailable offline'));
     }
+  };
+
+  const addGpsPoint = () => {
+    if (!navigator.geolocation) { onShowToast(t('GPS उपलब्ध नहीं', 'GPS unavailable')); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setPoints((prev) => [...prev, pt]);
         mapRef.current?.setView([pt.lat, pt.lng], 17);
-        onShowToast(lang === 'hi' ? 'Live GPS कोना जुड़ गया ✓' : 'Live GPS corner added');
+        onShowToast(t('GPS कोना जुड़ा', 'GPS corner added'));
       },
-      () => onShowToast(lang === 'hi' ? 'GPS सिग्नल नहीं मिला — नक्शे पर टैप करें' : 'Tap map corners instead')
+      () => onShowToast(t('GPS नहीं मिला — नक्शे पर टैप करें', 'GPS unavailable — tap map'))
     );
   };
 
-  const generatePlotQr = async () => {
-    if (points.length < 3) {
-      onShowToast(lang === 'hi' ? 'कम से कम 3 कोने चुनें' : 'Select at least 3 corners');
-      return;
-    }
+  const saveFarmAndQr = async () => {
+    if (points.length < 3) { onShowToast(t('कम से कम 3 कोने चुनें', 'Add at least 3 corners')); return; }
     const plotCode = `PLOT-${Math.floor(10000 + Math.random() * 89999)}`;
-    const payload = {
-      app: 'Ram Agro AI',
-      plotCode,
-      bigha: area.bigha,
-      bighaType,
-      acre: area.acre,
-      hectare: area.hectare,
-      sqm: area.sqm,
-      corners: points.length,
-    };
+    const name = farmName.trim() || `${t('खेत', 'Farm')} ${plotCode}`;
+    const payload = { app: 'Ram Agro AI', plotCode, name, crop: farmCrop, bigha: area.bigha, bighaType, acre: area.acre, hectare: area.hectare, sqm: area.sqm, type: 'LOCAL_GPS_ESTIMATE' };
     const qrUrl = await QRCode.toDataURL(JSON.stringify(payload), { width: 200, margin: 1 });
-    await db.plots.add({ plotCode, name: `खेत ${plotCode}`, crop: 'गेहूँ', areaBigha: area.bigha, areaAcre: area.acre, createdAt: new Date().toISOString() }).catch(() => {});
-    await postJson('/api/fields', { name: `खेत ${plotCode}`, areaSqm: area.sqm, areaAcre: area.acre, areaBigha: area.bigha, areaHectare: area.hectare, points });
-    setPlotQr({ plotCode, qrUrl, area });
-    onShowToast(lang === 'hi' ? `Plot QR ${plotCode} सेव हो गया ✓` : `Plot QR saved`);
+    await db.plots.add({ plotCode, name, crop: farmCrop, areaBigha: area.bigha, areaAcre: area.acre, createdAt: new Date().toISOString() }).catch(() => {});
+    await db.farms.add({ name, crop: farmCrop, areaBigha: area.bigha, areaAcre: area.acre, areaHectare: area.hectare, areaSqm: area.sqm, plotCode, sowingDate: '', points, createdAt: new Date().toISOString() }).catch(() => {});
+    await postJson('/api/fields', { name, crop: farmCrop, areaSqm: area.sqm, areaAcre: area.acre, areaBigha: area.bigha, areaHectare: area.hectare, points });
+    setPlotQr({ plotCode, name, qrUrl, area });
+    onShowToast(t('खेत व Plot QR ऑफ़लाइन सेव हुआ', 'Farm & Plot QR saved offline'));
   };
 
   return (
-    <div style={{ position: 'relative', height: 'calc(100dvh - 82px)', minHeight: 580, display: 'flex', flexDirection: 'column' }}>
+    <div style={{ position: 'relative', height: 'calc(100dvh - 64px)', minHeight: 580, display: 'flex', flexDirection: 'column' }}>
       <div ref={mapEl} style={{ flex: 1, width: '100%' }} />
 
-      {/* Top Floating Controls */}
+      {/* Top Controls */}
       <div style={{ position: 'absolute', top: 12, left: 12, right: 12, zIndex: 500, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div className="row" style={{ gap: 8 }}>
-          <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-          <div className="search-pill" style={{ flex: 1, height: 40 }}>
-            <span style={{ fontSize: 14 }}>🗺️</span>
-            <span style={{ fontSize: 12.5, fontWeight: 800, color: '#0F172A' }}>
-              {measureMode ? (lang === 'hi' ? 'कोने टैप करें या Live GPS दबाएँ' : 'Tap corners or Live GPS') : (lang === 'hi' ? 'लाइव मैप + Plot QR' : 'Live Map + Plot QR')}
-            </span>
+        <div className="row" style={{ gap: 6 }}>
+          <button onClick={onBack} className="btn-reset" style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Back">
+            <ChevronLeft size={21} />
+          </button>
+          <div className="ra-search" style={{ flex: 1, height: 42 }}>
+            <Search size={16} color="var(--text-muted)" />
+            <input value={placeQ} onChange={(e) => setPlaceQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && searchPlace()} placeholder={t('गाँव या मंडी खोजें...', 'Search village...')} />
           </div>
         </div>
-        <div className="chip-row">
-          <button onClick={() => setShowAlerts((v) => !v)} className={`chip ${showAlerts ? 'active' : ''}`}>🔔 {lang === 'hi' ? 'रोग अलर्ट' : 'Alerts'}</button>
-          <button onClick={() => setShowRain((v) => !v)} className={`chip ${showRain ? 'active' : ''}`}>🌧️ {lang === 'hi' ? 'बारिश रडार' : 'Rain Radar'}</button>
-          <button onClick={() => setShowDealers((v) => !v)} className={`chip ${showDealers ? 'active' : ''}`}>🏪 {lang === 'hi' ? 'मंडी/डीलर' : 'Dealers'}</button>
+        <div className="ra-chips">
+          <button onClick={() => setShowAlerts((v) => !v)} className={`btn-reset ra-chip ${showAlerts ? 'active' : ''}`}><Bell size={13} /> {t('अलर्ट', 'Alerts')}</button>
+          <button onClick={() => setShowRain((v) => !v)} className={`btn-reset ra-chip ${showRain ? 'active' : ''}`}><CloudRain size={13} /> {t('रडार', 'Rain')}</button>
+          <button onClick={() => setShowDealers((v) => !v)} className={`btn-reset ra-chip ${showDealers ? 'active' : ''}`}><Store size={13} /> {t('डीलर', 'Dealers')}</button>
         </div>
       </div>
 
-      {/* Bottom Sheet */}
-      <div style={{ background: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: '12px 15px 18px', boxShadow: '0 -10px 28px rgba(15,23,42,0.12)', zIndex: 500 }}>
-        <div style={{ width: 40, height: 4, borderRadius: 99, background: '#E2E8F0', margin: '0 auto 10px' }} />
+      {/* Right Zoom & GPS Controls */}
+      <div style={{ position: 'absolute', right: 12, top: 124, zIndex: 500, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <button onClick={() => mapRef.current?.zoomIn()} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Zoom in"><Plus size={18} /></button>
+        <button onClick={() => mapRef.current?.zoomOut()} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Zoom out"><Minus size={18} /></button>
+        <button onClick={() => mapRef.current?.setView([coords?.lat || 26.9124, coords?.lng || 75.7873], 15)} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="My GPS"><Crosshair size={18} /></button>
+      </div>
 
+      {/* Bottom Sheet */}
+      <div style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: '12px 14px 16px', zIndex: 500 }} className="stack-sm">
+        <div className="ra-sheet-handle" style={{ marginBottom: 4 }} />
         {plotQr ? (
           <div className="stack-sm" style={{ textAlign: 'center' }}>
             <div className="row-between">
-              <span style={{ fontWeight: 800, fontSize: 14.5 }}>📱 Plot QR — {plotQr.plotCode}</span>
-              <button onClick={() => setPlotQr(null)} className="section-link">{lang === 'hi' ? 'बंद करें' : 'Close'}</button>
+              <span className="ra-card-title">{plotQr.plotCode}</span>
+              <button onClick={() => setPlotQr(null)} className="btn-reset ra-section-link">{t('बंद करें', 'Close')}</button>
             </div>
-            <img src={plotQr.qrUrl} alt="Plot QR" style={{ width: 150, height: 150, margin: '4px auto', borderRadius: 14, border: '3px solid #ECFDF3' }} />
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: '#14532D' }}>
-              {plotQr.area.bigha} बीघा · {plotQr.area.acre} एकड़ · {plotQr.area.hectare} हेक्टेयर
-            </div>
-            <button onClick={() => onUseAreaForCalc?.(plotQr.area.bigha || 1)} className="spring-btn btn-primary" style={{ height: 42 }}>
-              {lang === 'hi' ? 'इस खेत का खाद हिसाब खोलें' : 'Open Fertilizer Calc'}
-            </button>
+            <img src={plotQr.qrUrl} alt="Plot QR" style={{ width: 140, height: 140, margin: '0 auto', borderRadius: 12, border: '1px solid var(--border)' }} />
+            <div className="ra-meta">{t('स्थानीय GPS अनुमान (सरकारी पैमाइश नहीं)', 'Local GPS estimate (not official survey)')}</div>
+            <PrimaryButton compact onClick={() => onUseAreaForCalc?.(plotQr.area.bigha || 1)}>{t('खाद गणना में खोलें', 'Use in Fertilizer Calc')}</PrimaryButton>
           </div>
         ) : measureMode ? (
           <div className="stack-sm">
             <div className="row-between">
-              <span style={{ fontWeight: 800, fontSize: 13.5 }}>📏 Turf.js सटीक माप ({points.length} कोने)</span>
-              <button onClick={() => setPoints([])} className="section-link">{lang === 'hi' ? 'साफ़' : 'Clear'}</button>
+              <span className="ra-card-title">{t('खेत सीमा माप', 'Field Boundary')} ({points.length})</span>
+              <div className="row" style={{ gap: 6 }}>
+                <button onClick={() => setPoints((p) => p.slice(0, -1))} className="btn-reset ra-icon-btn" style={{ minWidth: 32, minHeight: 32 }} aria-label="Undo"><Undo2 size={16} /></button>
+                <button onClick={() => setPoints([])} className="btn-reset ra-icon-btn" style={{ minWidth: 32, minHeight: 32, color: 'var(--error)' }} aria-label="Clear"><Trash2 size={16} /></button>
+              </div>
             </div>
-            <div className="chip-row">
+            <div className="ra-chips">
               {Object.entries(BIGHA_PRESETS).map(([k, v]) => (
-                <button key={k} onClick={() => setBighaType(k)} className={`chip ${bighaType === k ? 'active' : ''}`} style={{ fontSize: 11, padding: '4px 10px' }}>
-                  {v.label}
-                </button>
+                <button key={k} onClick={() => setBighaType(k)} className={`btn-reset ra-chip ${bighaType === k ? 'active' : ''}`} style={{ padding: '4px 10px', fontSize: 11.5 }}>{v.label}</button>
               ))}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, textAlign: 'center' }}>
-              <div style={{ background: '#ECFDF3', borderRadius: 13, padding: 7 }}>
-                <div style={{ fontWeight: 800, fontSize: 15, color: '#15803D' }}>{area.bigha}</div>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#475569' }}>बीघा</div>
-              </div>
-              <div style={{ background: '#EFF6FF', borderRadius: 13, padding: 7 }}>
-                <div style={{ fontWeight: 800, fontSize: 15, color: '#1D4ED8' }}>{area.acre}</div>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#475569' }}>एकड़</div>
-              </div>
-              <div style={{ background: '#FFFBEB', borderRadius: 13, padding: 7 }}>
-                <div style={{ fontWeight: 800, fontSize: 15, color: '#B45309' }}>{area.hectare}</div>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#475569' }}>हेक्टेयर</div>
-              </div>
+            <div className="grid-4" style={{ textAlign: 'center' }}>
+              <div className="ra-card sage" style={{ padding: 7 }}><div className="tabular" style={{ fontWeight: 700, fontSize: 14 }}>{area.bigha}</div><div className="ra-meta" style={{ fontSize: 10 }}>{t('बीघा', 'Bigha')}</div></div>
+              <div className="ra-card sky" style={{ padding: 7 }}><div className="tabular" style={{ fontWeight: 700, fontSize: 14 }}>{area.acre}</div><div className="ra-meta" style={{ fontSize: 10 }}>{t('एकड़', 'Acre')}</div></div>
+              <div className="ra-card yellow-pale" style={{ padding: 7 }}><div className="tabular" style={{ fontWeight: 700, fontSize: 14 }}>{area.hectare}</div><div className="ra-meta" style={{ fontSize: 10 }}>{t('हेक्ट.', 'Ha')}</div></div>
+              <div className="ra-card sand" style={{ padding: 7 }}><div className="tabular" style={{ fontWeight: 700, fontSize: 13 }}>{area.sqm}</div><div className="ra-meta" style={{ fontSize: 10 }}>m²</div></div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <button onClick={addLiveGpsPoint} className="spring-btn btn-soft" style={{ height: 42 }}>📍 Live GPS कोना</button>
-              <button onClick={generatePlotQr} className="spring-btn btn-primary" style={{ height: 42 }}>🎫 Plot QR सेव करें</button>
+            <div className="grid-2">
+              <input className="ra-input" style={{ padding: '8px 10px', fontSize: 13 }} placeholder={t('खेत का नाम', 'Farm name')} value={farmName} onChange={(e) => setFarmName(e.target.value)} />
+              <select className="ra-select" style={{ padding: '8px 10px', fontSize: 13 }} value={farmCrop} onChange={(e) => setFarmCrop(e.target.value)}>
+                <option>गेहूँ</option><option>सरसों</option><option>टमाटर</option><option>प्याज़</option><option>बाजरा</option><option>चना</option>
+              </select>
+            </div>
+            <div className="grid-2">
+              <PrimaryButton variant="outline" compact onClick={addGpsPoint}><Crosshair size={15} /> {t('GPS कोना', 'GPS Point')}</PrimaryButton>
+              <PrimaryButton compact onClick={saveFarmAndQr}><QrCode size={15} /> {t('सेव व QR', 'Save & QR')}</PrimaryButton>
             </div>
           </div>
         ) : (
           <div className="stack-sm">
             <div className="row-between">
-              <span style={{ fontWeight: 800, fontSize: 14 }}>{lang === 'hi' ? 'आस-पास 3 रोग अलर्ट' : '3 Nearby Alerts'}</span>
-              <span style={{ fontSize: 10.5, fontWeight: 800, color: '#16A34A' }}>● OSM + Turf.js</span>
+              <span className="ra-card-title">{t('नज़दीकी रोग अलर्ट (संदर्भ)', 'Nearby Alerts (Reference)')}</span>
+              <StatusBadge tone="neutral">OSM + Turf.js</StatusBadge>
             </div>
-            <div style={{ background: '#FFF7ED', borderRadius: 15, padding: '9px 11px' }} className="row-between">
+            <div className="ra-card yellow-pale row-between" style={{ padding: '10px 12px' }}>
               <div>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#7C2D12' }}>{OUTBREAK_ALERTS[0].name}</div>
-                <div style={{ fontSize: 11, fontWeight: 600, color: '#9A3412' }}>{OUTBREAK_ALERTS[0].village} · {OUTBREAK_ALERTS[0].dist}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 600 }}>{OUTBREAK_ALERTS[0].name}</div>
+                <div className="ra-meta">{OUTBREAK_ALERTS[0].village} · {OUTBREAK_ALERTS[0].dist}</div>
               </div>
-              <span className="badge moderate">{lang === 'hi' ? 'सावधान' : 'Watch'}</span>
+              <StatusBadge tone="warning">{t('सावधान', 'Watch')}</StatusBadge>
             </div>
-            <button onClick={() => { setMeasureMode(true); setPoints([]); }} className="spring-btn btn-primary" style={{ height: 44 }}>
-              📏 {lang === 'hi' ? 'Live GPS खेत नाप व Plot QR बनाएँ' : 'Measure Field & Plot QR'}
-            </button>
+            <PrimaryButton onClick={() => setMeasureMode(true)}>{t('खेत की सीमा मापें व Plot QR बनाएँ', 'Measure Farm Boundary & Plot QR')}</PrimaryButton>
           </div>
         )}
       </div>

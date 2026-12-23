@@ -1,90 +1,125 @@
 import React, { useState } from 'react';
-import { IconBack } from '../components/Icons';
-import { getBackendUrl, setBackendUrl } from '../services/api';
+import { Phone, MapPin, ExternalLink, Bookmark, Share2, Sun, Moon, Monitor, Globe, Info, ShieldCheck } from 'lucide-react';
+import { AppHeader, AudioControls, PrimaryButton, SearchBar, StatusBadge } from '../components/ui/UiKit';
+import { getBackendUrl, setBackendUrl, speakHindi, stopSpeaking } from '../services/api';
+import { useTheme } from '../context/ThemeContext';
 
 export function DealersScreen({ lang, dealers, onBack }) {
+  const t = (hi, en) => (lang === 'en' ? en : hi);
+  const [q, setQ] = useState('');
+  const list = (dealers || []).filter((d) => !q.trim() || `${d.name} ${d.address} ${d.type}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <div className="stack screen-in">
-      <div className="page-top">
-        <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-        <h2 className="page-title">{lang === 'hi' ? 'नज़दीकी विक्रेता व डीलर' : 'Nearby Dealers'}</h2>
-        <div style={{ width: 36 }} />
-      </div>
-      <div className="stack-sm">
-        {(dealers || []).map((d) => (
-          <div key={d.id} className="card stack-sm">
-            <div className="row-between">
-              <div>
-                <div style={{ fontSize: 14.5, fontWeight: 800 }}>{d.name}</div>
-                <div style={{ fontSize: 11.5, color: '#64748B', fontWeight: 600 }}>{d.type} · {d.distance}</div>
-              </div>
-              <a href={`tel:${d.phone}`} className="spring-btn" style={{ background: '#DCFCE7', color: '#15803D', padding: '7px 12px', borderRadius: 99, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
-                📞 {lang === 'hi' ? 'कॉल' : 'Call'}
-              </a>
-            </div>
-            <div style={{ fontSize: 12, color: '#475569' }}>📍 {d.address}</div>
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              {(d.stock || []).map((s) => <span key={s} className="badge low">{s}</span>)}
-            </div>
+    <div className="stack-sm screen-in">
+      <AppHeader title={t('नज़दीकी विक्रेता व डीलर', 'Nearby Dealers')} onBack={onBack} />
+      <SearchBar value={q} onChange={setQ} placeholder={t('डीलर या शहर खोजें...', 'Search dealer...')} />
+      {list.map((d) => (
+        <div key={d.id} className="ra-card stack-xs">
+          <div className="row-between" style={{ alignItems: 'flex-start' }}>
+            <div><div className="ra-card-title">{d.name}</div><div className="ra-meta">{d.type} · {d.distance}</div></div>
+            <a href={`tel:${d.phone}`} className="ra-chip active" style={{ textDecoration: 'none' }}><Phone size={13} /> {t('कॉल', 'Call')}</a>
           </div>
-        ))}
-      </div>
+          <div className="row ra-meta" style={{ gap: 4 }}><MapPin size={13} /> {d.address}</div>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {(d.stock || []).map((s) => <StatusBadge key={s} tone="neutral">{s}</StatusBadge>)}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
 
-export function SchemesScreen({ lang, schemes, onBack }) {
+export function SchemesScreen({ lang, schemes, onBack, onShowToast }) {
+  const t = (hi, en) => (lang === 'en' ? en : hi);
+  const [q, setQ] = useState('');
+  const [saved, setSaved] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ram_agro_saved_schemes') || '[]'); } catch { return []; }
+  });
+  const toggleSave = (id) => {
+    setSaved((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      localStorage.setItem('ram_agro_saved_schemes', JSON.stringify(next));
+      onShowToast?.(next.includes(id) ? t('योजना सेव हुई', 'Scheme saved') : t('सेव से हटाई गई', 'Removed'));
+      return next;
+    });
+  };
+  const list = (schemes || []).filter((s) => !q.trim() || `${s.name} ${s.benefit} ${s.desc}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <div className="stack screen-in">
-      <div className="page-top">
-        <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-        <h2 className="page-title">{lang === 'hi' ? 'सरकारी योजनाएं' : 'Govt Schemes'}</h2>
-        <div style={{ width: 36 }} />
-      </div>
-      <div className="stack-sm">
-        {(schemes || []).map((s) => (
-          <div key={s.id} className="card stack-sm">
-            <div className="row-between">
-              <div style={{ fontSize: 14.5, fontWeight: 800, color: '#0F172A' }}>{s.name}</div>
-              <span className="badge treated">{s.status}</span>
+    <div className="stack-sm screen-in">
+      <AppHeader title={t('सरकारी योजनाएँ', 'Government Schemes')} onBack={onBack} />
+      <SearchBar value={q} onChange={setQ} placeholder={t('योजना खोजें (PM-KISAN, बीमा)...', 'Search schemes...')} />
+      {list.map((s) => {
+        const isSaved = saved.includes(s.id);
+        return (
+          <div key={s.id} className="ra-card stack-xs">
+            <div className="row-between" style={{ alignItems: 'flex-start' }}>
+              <div className="ra-card-title">{s.name}</div>
+              <button onClick={() => toggleSave(s.id)} className="btn-reset ra-icon-btn" style={{ minWidth: 32, minHeight: 32, color: isSaved ? 'var(--primary)' : 'var(--text-muted)' }} aria-label="Save">
+                <Bookmark size={17} fill={isSaved ? 'currentColor' : 'none'} />
+              </button>
             </div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: '#15803D' }}>{s.benefit}</div>
-            <p style={{ fontSize: 12.5, color: '#475569', lineHeight: 1.5 }}>{s.desc}</p>
-            <a href={s.url} target="_blank" rel="noreferrer" className="spring-btn btn-soft" style={{ height: 38, textDecoration: 'none' }}>
-              {lang === 'hi' ? 'सरकारी पोर्टल खोलें →' : 'Open Official Portal →'}
+            <div className="row" style={{ gap: 6 }}>
+              <StatusBadge tone="success">{s.status}</StatusBadge>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary)' }}>{s.benefit}</span>
+            </div>
+            <p className="ra-card-sub">{s.desc}</p>
+            <a href={s.url} target="_blank" rel="noreferrer" className="ra-btn soft compact" style={{ marginTop: 4 }}>
+              <span>{t('आधिकारिक पोर्टल खोलें', 'Official Portal')}</span> <ExternalLink size={14} />
             </a>
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
 
-export function ArticlesScreen({ lang, articles, onBack }) {
-  return (
-    <div className="stack screen-in">
-      <div className="page-top">
-        <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-        <h2 className="page-title">{lang === 'hi' ? 'लेख व समाचार' : 'Articles & News'}</h2>
-        <div style={{ width: 36 }} />
-      </div>
-      <div className="stack-sm">
-        {(articles || []).map((a) => (
-          <div key={a.id} className="card stack-sm">
-            <div className="row-between">
-              <span className="badge low">{a.tag}</span>
-              <span style={{ fontSize: 11, color: '#64748B', fontWeight: 700 }}>⏱ {a.readTime}</span>
-            </div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: '#0F172A', lineHeight: 1.35 }}>{a.title}</div>
-            <p style={{ fontSize: 12.5, color: '#475569', lineHeight: 1.55 }}>{a.summary}</p>
+export function ArticlesScreen({ lang, articles, initialOpenId = null, onBack }) {
+  const t = (hi, en) => (lang === 'en' ? en : hi);
+  const [active, setActive] = useState(() => (articles || []).find((a) => a.id === initialOpenId) || null);
+  const [speaking, setSpeaking] = useState(false);
+
+  if (active) {
+    const toggle = () => {
+      if (speaking) { stopSpeaking(); setSpeaking(false); return; }
+      setSpeaking(true);
+      speakHindi(`${active.title}। ${active.summary}`, lang, () => setSpeaking(false));
+    };
+    return (
+      <div className="stack screen-in">
+        <AppHeader
+          title={t('लेख विवरण', 'Article')}
+          onBack={() => { stopSpeaking(); setSpeaking(false); setActive(null); }}
+          right={<button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${active.title}\n${active.summary}`)}`, '_blank')} className="btn-reset ra-icon-btn"><Share2 size={18} /></button>}
+        />
+        <article className="ra-card stack-sm">
+          <div className="row-between">
+            <StatusBadge tone="info">{active.tag}</StatusBadge>
+            <AudioControls speaking={speaking} onToggle={toggle} labelListen={t('सुनें', 'Listen')} labelStop={t('रोकें', 'Stop')} />
           </div>
-        ))}
+          <h2 style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.35 }}>{active.title}</h2>
+          <div className="ra-meta">{active.readTime} · {t('संदर्भ लेख', 'Reference article')}</div>
+          <p style={{ fontSize: 14.5, lineHeight: 1.68, color: 'var(--text-2)' }}>{active.summary}</p>
+        </article>
       </div>
+    );
+  }
+
+  return (
+    <div className="stack-sm screen-in">
+      <AppHeader title={t('लेख व कृषि समाचार', 'Articles & News')} onBack={onBack} />
+      {(articles || []).map((a) => (
+        <button key={a.id} onClick={() => setActive(a)} className="btn-reset ra-card stack-xs" style={{ textAlign: 'left', width: '100%' }}>
+          <div className="row-between"><StatusBadge tone="info">{a.tag}</StatusBadge><span className="ra-meta">{a.readTime}</span></div>
+          <div className="ra-card-title">{a.title}</div>
+          <p className="ra-card-sub">{a.summary}</p>
+        </button>
+      ))}
     </div>
   );
 }
 
-export function ProfileScreen({ lang, farmerName, setFarmerName, health, onBack, onRefreshHealth, onShowToast }) {
+export function ProfileScreen({ lang, onToggleLang, farmerName, setFarmerName, health, onBack, onRefreshHealth, onShowToast }) {
+  const t = (hi, en) => (lang === 'en' ? en : hi);
+  const { mode, setMode } = useTheme();
   const [nameInput, setNameInput] = useState(farmerName);
   const [backendInput, setBackendInput] = useState(getBackendUrl());
 
@@ -94,68 +129,54 @@ export function ProfileScreen({ lang, farmerName, setFarmerName, health, onBack,
     localStorage.setItem('ram_agro_farmer_name', clean);
     setBackendUrl(backendInput);
     onRefreshHealth?.();
-    onShowToast(lang === 'hi' ? 'सेटिंग्स सेव हो गईं ✓' : 'Settings saved');
+    onShowToast(t('सेटिंग्स सेव हो गईं', 'Settings saved'));
   };
 
   return (
     <div className="stack screen-in">
-      <div className="page-top">
-        <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-        <h2 className="page-title">{lang === 'hi' ? 'प्रोफ़ाइल व सेटिंग्स' : 'Profile & Settings'}</h2>
-        <div style={{ width: 36 }} />
-      </div>
+      <AppHeader title={t('प्रोफ़ाइल व सेटिंग्स', 'Profile & Settings')} onBack={onBack} />
 
-      <div className="card stack-sm">
-        <label style={{ fontSize: 12.5, fontWeight: 800 }}>{lang === 'hi' ? 'आपका नाम' : 'Farmer Name'}</label>
-        <input className="input-field" value={nameInput} onChange={(e) => setNameInput(e.target.value)} />
+      {/* Theme Selector (Light / Dark / System) */}
+      <section className="ra-card stack-sm">
+        <div className="ra-card-title">{t('ऐप थीम', 'Appearance')}</div>
+        <div className="ra-seg three">
+          <button className={mode === 'light' ? 'active' : ''} onClick={() => setMode('light')}><span className="row" style={{ justifyContent: 'center', gap: 4 }}><Sun size={14} /> {t('लाइट', 'Light')}</span></button>
+          <button className={mode === 'dark' ? 'active' : ''} onClick={() => setMode('dark')}><span className="row" style={{ justifyContent: 'center', gap: 4 }}><Moon size={14} /> {t('डार्क', 'Dark')}</span></button>
+          <button className={mode === 'system' ? 'active' : ''} onClick={() => setMode('system')}><span className="row" style={{ justifyContent: 'center', gap: 4 }}><Monitor size={14} /> {t('सिस्टम', 'Auto')}</span></button>
+        </div>
+      </section>
 
-        <label style={{ fontSize: 12.5, fontWeight: 800, marginTop: 4 }}>
-          {lang === 'hi' ? 'Backend URL (वैकल्पिक — Cloudflare Worker / D1 या MongoDB)' : 'Backend URL (Optional — Cloudflare Worker / D1 or MongoDB)'}
-        </label>
-        <input
-          className="input-field"
-          placeholder="https://ram-agro-worker.workers.dev"
-          value={backendInput}
-          onChange={(e) => setBackendInput(e.target.value)}
-        />
-        <button onClick={saveSettings} className="spring-btn btn-primary" style={{ marginTop: 4 }}>
-          {lang === 'hi' ? 'सेव करें' : 'Save Settings'}
-        </button>
-      </div>
+      {/* Language & Profile */}
+      <section className="ra-card stack-sm">
+        <div className="row-between">
+          <span className="row" style={{ fontWeight: 600 }}><Globe size={17} /> {t('भाषा', 'Language')}</span>
+          <button onClick={onToggleLang} className="btn-reset ra-chip active">{lang === 'en' ? 'English → हिंदी' : 'हिंदी → English'}</button>
+        </div>
+        <div>
+          <label className="ra-label">{t('आपका नाम', 'Farmer Name')}</label>
+          <input className="ra-input" value={nameInput} onChange={(e) => setNameInput(e.target.value)} />
+        </div>
+        <div>
+          <label className="ra-label">{t('Backend URL (वैकल्पिक — Cloudflare Worker / D1)', 'Backend URL (Optional — Cloudflare Worker)')}</label>
+          <input className="ra-input" placeholder="https://ram-agro-worker.workers.dev" value={backendInput} onChange={(e) => setBackendInput(e.target.value)} />
+        </div>
+        <PrimaryButton onClick={saveSettings}>{t('सेव करें', 'Save Settings')}</PrimaryButton>
+      </section>
 
-      {/* Live 100% Free Tools & Connection Status */}
-      <div className="card stack-sm">
-        <h3 className="section-title">{lang === 'hi' ? '100% मुफ़्त टूल्स स्थिति' : 'Free Services Status'}</h3>
-        <div className="row-between" style={{ fontSize: 12.5 }}>
-          <span>🍃 MongoDB Atlas (M0 Free)</span>
-          <span className={`badge ${health?.mongo === 'connected' ? 'treated' : 'moderate'}`}>
-            {health?.mongo === 'connected' ? 'Connected' : 'Local Fallback'}
-          </span>
-        </div>
-        <div className="row-between" style={{ fontSize: 12.5 }}>
-          <span>NVIDIA NIM (Dev/Test Only)</span>
-          <span className="badge moderate">Test Only</span>
-        </div>
-        <div className="row-between" style={{ fontSize: 12.5 }}>
-          <span>MET Norway (+ Open-Meteo fallback)</span>
-          <span className="badge treated">₹0 Public Live</span>
-        </div>
-        <div className="row-between" style={{ fontSize: 12.5 }}>
-          <span>OSM + Turf.js + Plot QR</span>
-          <span className="badge treated">₹0 Offline Ready</span>
-        </div>
-        <div className="row-between" style={{ fontSize: 12.5 }}>
-          <span>KCC / ICAR Offline FAQ (Dexie.js)</span>
-          <span className="badge treated">₹0 Offline Live</span>
-        </div>
-        <div className="row-between" style={{ fontSize: 12.5 }}>
-          <span>SoilGrids + NASA POWER</span>
-          <span className="badge treated">₹0 Estimate Live</span>
-        </div>
-        <div className="row-between" style={{ fontSize: 12.5 }}>
-          <span>Web Speech Hindi TTS/STT</span>
-          <span className="badge treated">Built-in Free</span>
-        </div>
+      {/* Free Data Sources Status */}
+      <section className="ra-card stack-xs">
+        <div className="row" style={{ gap: 6, marginBottom: 4 }}><ShieldCheck size={17} color="var(--primary)" /><span className="ra-card-title">{t('₹0-First डेटा स्रोत स्थिति', 'Data Sources Status')}</span></div>
+        <div className="ra-row-item"><span className="ra-card-sub">KCC / ICAR Offline FAQ (Dexie)</span><StatusBadge tone="success">Offline Live</StatusBadge></div>
+        <div className="ra-row-item"><span className="ra-card-sub">MET Norway (+ Open-Meteo)</span><StatusBadge tone="success">Public Free</StatusBadge></div>
+        <div className="ra-row-item"><span className="ra-card-sub">OpenStreetMap + Turf.js</span><StatusBadge tone="success">Free</StatusBadge></div>
+        <div className="ra-row-item"><span className="ra-card-sub">SoilGrids + NASA POWER</span><StatusBadge tone="info">Estimates</StatusBadge></div>
+        <div className="ra-row-item"><span className="ra-card-sub">Backend / DB</span><StatusBadge tone={health?.mongo === 'connected' ? 'success' : 'warning'}>{health?.mongo === 'connected' ? 'Connected' : 'Local Dexie'}</StatusBadge></div>
+        <div className="ra-row-item"><span className="ra-card-sub">NVIDIA NIM</span><StatusBadge tone="warning">Dev/Test Only</StatusBadge></div>
+      </section>
+
+      <div className="ra-card sand row" style={{ gap: 8 }}>
+        <Info size={16} color="var(--text-2)" />
+        <span className="ra-meta">Ram Agro AI v2.0.0 · Package: com.ramagro.ai · 100% Free Offline-First</span>
       </div>
     </div>
   );

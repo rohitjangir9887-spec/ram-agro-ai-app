@@ -97,10 +97,12 @@ export async function fetchZeroCostWeather(lat, lng, lang = 'hi') {
           condition: lang === 'en' ? condEn : condHi,
           maxTemp: forecast[0]?.max ?? Math.round(d.air_temperature ?? 22),
           minTemp: forecast[0]?.min ?? Math.round(d.air_temperature ?? 12),
+          sunrise: '—',
           sunset: '—',
           sprayOk: windKmh < 12 && rainProb < 35,
           forecast,
           source: 'MET Norway (api.met.no)',
+          updatedAt: new Date().toISOString(),
           live: true,
         };
         await db.weatherCache.put({ key: cacheKey, data: result, updatedAt: Date.now() }).catch(() => {});
@@ -111,7 +113,7 @@ export async function fetchZeroCostWeather(lat, lng, lang = 'hi') {
 
   // Fallback: Open-Meteo (free non-commercial quota)
   const omRes = await fetch(
-    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=precipitation_probability,soil_moisture_0_to_1cm&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunset&timezone=auto&forecast_days=6`
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=precipitation_probability,soil_moisture_0_to_1cm&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=6`
   );
   if (!omRes.ok) throw new Error('Weather unavailable');
   const om = await omRes.json();
@@ -120,8 +122,10 @@ export async function fetchZeroCostWeather(lat, lng, lang = 'hi') {
   const rainProb = om.hourly?.precipitation_probability?.[0] ?? 0;
   const soilRaw = om.hourly?.soil_moisture_0_to_1cm?.[0];
   const soilMoisture = soilRaw != null ? Math.min(99, Math.max(5, Math.round(soilRaw * 100))) : null;
+  const sunriseRaw = om.daily?.sunrise?.[0] || '';
+  const sunrise = sunriseRaw.includes('T') ? sunriseRaw.split('T')[1].slice(0, 5) : '—';
   const sunsetRaw = om.daily?.sunset?.[0] || '';
-  const sunset = sunsetRaw.includes('T') ? sunsetRaw.split('T')[1].slice(0, 5) : '17:45';
+  const sunset = sunsetRaw.includes('T') ? sunsetRaw.split('T')[1].slice(0, 5) : '—';
   const forecast = (om.daily?.time || []).slice(0, 6).map((iso, i) => {
     const dt = new Date(iso + 'T12:00:00');
     const dc = om.daily.weather_code[i] ?? 0;
@@ -145,10 +149,12 @@ export async function fetchZeroCostWeather(lat, lng, lang = 'hi') {
     condition: c.weather_code >= 61 ? (lang === 'en' ? 'Rain' : 'बारिश') : c.weather_code >= 2 ? (lang === 'en' ? 'Partly Cloudy' : 'आंशिक बादल') : (lang === 'en' ? 'Clear Sky' : 'साफ़ आसमान'),
     maxTemp: forecast[0]?.max ?? Math.round(c.temperature_2m),
     minTemp: forecast[0]?.min ?? Math.round(c.temperature_2m) - 9,
+    sunrise,
     sunset,
     sprayOk: wind < 12 && rainProb < 35,
     forecast,
     source: 'Open-Meteo (Free)',
+    updatedAt: new Date().toISOString(),
     live: true,
   };
   await db.weatherCache.put({ key: cacheKey, data: result, updatedAt: Date.now() }).catch(() => {});

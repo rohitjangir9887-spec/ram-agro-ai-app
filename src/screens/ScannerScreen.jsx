@@ -1,227 +1,281 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { IconBack, IconCamera, IconGallery, IconInfo } from '../components/Icons';
+import {
+  ChevronLeft,
+  Zap,
+  ZapOff,
+  SwitchCamera,
+  Image as ImageIcon,
+  HelpCircle,
+  RotateCcw,
+  Check,
+  Loader2,
+} from 'lucide-react';
 import { scanPlantApi } from '../services/api';
 import { db } from '../db/offlineDb';
+import { NaturalLeafSvg } from '../components/AgriIcons';
+import { BottomSheet, PrimaryButton } from '../components/ui/UiKit';
 
 const MODES = [
-  { id: 'disease', hi: 'रोग', en: 'Disease', dot: '#FB7185' },
-  { id: 'pest', hi: 'कीट', en: 'Pest', dot: '#FBBF24' },
-  { id: 'nutrient', hi: 'पोषण', en: 'Nutrient', dot: '#38BDF8' },
-  { id: 'weed', hi: 'खरपतवार', en: 'Weed', dot: '#84CC16' },
+  { id: 'disease', hi: 'फ़सल रोग', en: 'Disease' },
+  { id: 'pest', hi: 'कीट', en: 'Pest' },
+  { id: 'nutrient', hi: 'पोषण', en: 'Nutrient' },
+  { id: 'weed', hi: 'खरपतवार', en: 'Weed' },
+  { id: 'plant', hi: 'पौधा पहचान', en: 'Plant ID' },
 ];
 
-// Crop-first verification prevents misclassifying e.g. Wheat as Tea!
-const VERIFY_CROPS = ['गेहूँ', 'सरसों', 'टमाटर', 'प्याज़', 'धान', 'बाजरा', 'कपास', 'चना', 'अन्य / पक्का नहीं'];
+const CROPS = ['गेहूँ', 'सरसों', 'टमाटर', 'प्याज़', 'धान', 'बाजरा', 'कपास', 'चना', 'अन्य / पक्का नहीं'];
+const PARTS = [
+  { id: 'leaf', hi: 'पत्ती', en: 'Leaf' },
+  { id: 'stem', hi: 'तना', en: 'Stem' },
+  { id: 'fruit', hi: 'फल / बाली', en: 'Fruit/Ear' },
+  { id: 'root', hi: 'जड़', en: 'Root' },
+];
 
 export default function ScannerScreen({ lang, initialMode = 'disease', initialImage = '', locationName, onClose, onResult, onShowToast }) {
+  const t = (hi, en) => (lang === 'en' ? en : hi);
   const [mode, setMode] = useState(initialMode);
-  const [selectedCrop, setSelectedCrop] = useState('गेहूँ');
-  const [imageUrl, setImageUrl] = useState(initialImage);
-  const [scanning, setScanning] = useState(false);
-  const [cameraActive, setCameraActive] = useState(false);
+  const [crop, setCrop] = useState('गेहूँ');
+  const [part, setPart] = useState('leaf');
+  const [facing, setFacing] = useState('environment');
+  const [torch, setTorch] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState(initialImage);
+  const [cameraOk, setCameraOk] = useState(false);
+  const [permDenied, setPermDenied] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [tipsOpen, setTipsOpen] = useState(false);
+
   const videoRef = useRef(null);
-  const fileRef = useRef(null);
   const streamRef = useRef(null);
+  const fileRef = useRef(null);
 
-  useEffect(() => {
-    if (initialImage) return;
-    let mounted = true;
-    if (navigator.mediaDevices?.getUserMedia) {
-      navigator.mediaDevices
-        .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
-        .then((stream) => {
-          if (!mounted) { stream.getTracks().forEach((t) => t.stop()); return; }
-          streamRef.current = stream;
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-            setCameraActive(true);
-          }
-        })
-        .catch(() => setCameraActive(false));
+  const stopStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((tr) => tr.stop());
+      streamRef.current = null;
     }
-    return () => {
-      mounted = false;
-      if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
-    };
-  }, [initialImage]);
-
-  const captureFrame = () => {
-    if (imageUrl) return imageUrl;
-    if (cameraActive && videoRef.current) {
-      const v = videoRef.current;
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.min(800, v.videoWidth || 640);
-      canvas.height = Math.round((canvas.width / (v.videoWidth || 640)) * (v.videoHeight || 480));
-      canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/jpeg', 0.82);
-    }
-    return '';
+    setCameraOk(false);
   };
 
-  const handleScan = async (pickedDataUrl) => {
-    setScanning(true);
-    const dataUrl = pickedDataUrl || captureFrame();
-    const cropArg = selectedCrop === 'अन्य / पक्का नहीं' ? '' : selectedCrop;
-    const res = await scanPlantApi({ imageDataUrl: dataUrl, category: mode, crop: cropArg, lang, location: locationName });
-    setScanning(false);
+  useEffect(() => {
+    if (previewUrl) { stopStream(); return; }
+    let active = true;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraOk(false);
+      return;
+    }
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
+      .then((stream) => {
+        if (!active) { stream.getTracks().forEach((tr) => tr.stop()); return; }
+        stopStream();
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          setCameraOk(true);
+          setPermDenied(false);
+        }
+      })
+      .catch(() => {
+        setCameraOk(false);
+        setPermDenied(true);
+      });
+    return () => { active = false; stopStream(); };
+  }, [facing, previewUrl]);
 
-    // Strictly respect farmer's selected crop — never guess Wheat as Tea!
-    const base = res?.report || {};
-    const verifiedCrop = selectedCrop === 'अन्य / पक्का नहीं' ? base.crop || 'पुष्टि आवश्यक' : selectedCrop;
-    const isOfflineDemo = !res?.poweredBy || res.poweredBy.includes('demo') || res.poweredBy.includes('offline');
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks?.()[0];
+    if (!track || !track.applyConstraints) {
+      onShowToast(t('इस डिवाइस पर फ़्लैशलाइट नियंत्रित नहीं है', 'Flashlight control unavailable'));
+      return;
+    }
+    try {
+      const next = !torch;
+      await track.applyConstraints({ advanced: [{ torch: next }] });
+      setTorch(next);
+    } catch {
+      onShowToast(t('फ़्लैशलाइट समर्थित नहीं है', 'Flashlight not supported'));
+    }
+  };
 
-    const report = {
-      ...base,
-      crop: verifiedCrop,
-      subtitle: isOfflineDemo
-        ? `${verifiedCrop} • ऑफ़लाइन ICAR लक्षण मिलान (फ़ोटो की पुष्टि करें)`
-        : `${verifiedCrop} • ${base.subtitle || ''}`,
-      imageUrl: dataUrl || base.imageUrl || '',
-      source: isOfflineDemo ? 'offline_verified_crop' : res.poweredBy,
-    };
-
-    // Save automatically to Dexie offline IndexedDB
-    db.reports.add({
-      crop: report.crop,
-      category: report.category || mode,
-      diseaseName: report.diseaseName,
-      severity: report.severity || 'moderate',
-      createdAt: new Date().toISOString(),
-    }).catch(() => {});
-
-    onResult(report);
+  const capture = () => {
+    if (cameraOk && videoRef.current) {
+      const v = videoRef.current;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(900, v.videoWidth || 640);
+      canvas.height = Math.round((canvas.width / (v.videoWidth || 640)) * (v.videoHeight || 480));
+      canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
+      setPreviewUrl(canvas.toDataURL('image/jpeg', 0.84));
+    } else {
+      setPreviewUrl('sample');
+    }
   };
 
   const onFilePicked = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const f = e.target.files?.[0];
+    if (!f) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      setImageUrl(reader.result);
-      handleScan(reader.result);
-    };
-    reader.readAsDataURL(file);
+    reader.onload = () => setPreviewUrl(reader.result);
+    reader.readAsDataURL(f);
+    e.target.value = '';
+  };
+
+  const confirmAnalyze = async () => {
+    setAnalyzing(true);
+    const imgData = previewUrl === 'sample' ? '' : previewUrl;
+    const cropArg = crop === 'अन्य / पक्का नहीं' ? '' : crop;
+    const catArg = mode === 'plant' ? 'disease' : mode;
+    const res = await scanPlantApi({ imageDataUrl: imgData, category: catArg, crop: cropArg, lang, location: locationName });
+    setAnalyzing(false);
+    if (res?.report) {
+      const rep = {
+        ...res.report,
+        affectedPart: part,
+        imageUrl: imgData,
+        source: res.poweredBy || 'offline_icar_guide',
+        createdAt: new Date().toISOString(),
+      };
+      await db.reports.add({
+        crop: rep.crop,
+        category: rep.category || catArg,
+        diseaseName: rep.diseaseName,
+        severity: rep.severity || 'moderate',
+        createdAt: rep.createdAt,
+      }).catch(() => {});
+      onResult(rep);
+    } else {
+      onShowToast(t('जाँच पूरी नहीं हुई — पुनः प्रयास करें', 'Analysis failed — please retry'));
+    }
   };
 
   return (
-    <div className="scanner-view screen-in">
-      <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: 'linear-gradient(180deg, #355427, #1A2D13)' }}>
-        {imageUrl ? (
-          <img src={imageUrl} alt="Leaf preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+    <div className="ra-scanner screen-in">
+      {/* Camera Stream / Preview */}
+      <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#141C16' }}>
+        {previewUrl && previewUrl !== 'sample' ? (
+          <img src={previewUrl} alt="Captured crop" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        ) : previewUrl === 'sample' ? (
+          <NaturalLeafSvg />
         ) : (
           <>
-            <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', display: cameraActive ? 'block' : 'none' }} />
-            {!cameraActive && (
-              <svg viewBox="0 0 380 640" style={{ width: '100%', height: '100%' }}>
-                <defs>
-                  <linearGradient id="scLeaf2" x1="20%" y1="10%" x2="80%" y2="90%">
-                    <stop offset="0%" stopColor="#4ADE80" />
-                    <stop offset="55%" stopColor="#228B44" />
-                    <stop offset="100%" stopColor="#14532D" />
-                  </linearGradient>
-                </defs>
-                <g transform="translate(190 300) rotate(-14)">
-                  <path d="M0 -145 C90 -105 118 -10 85 95 C55 155 0 175 0 175 C0 175 -55 155 -85 95 C-118 -10 -90 -105 0 -145 Z" fill="url(#scLeaf2)" />
-                  <path d="M0 -130 L0 185" stroke="#BBF7D0" strokeWidth="5" opacity="0.68" strokeLinecap="round" />
-                  <circle cx="30" cy="-26" r="13" fill="#78350F" opacity="0.88" />
-                  <circle cx="30" cy="-26" r="7" fill="#CA8A04" />
-                  <circle cx="-26" cy="22" r="11" fill="#78350F" opacity="0.86" />
-                </g>
-              </svg>
-            )}
+            <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', display: cameraOk ? 'block' : 'none' }} />
+            {!cameraOk && <NaturalLeafSvg />}
           </>
         )}
       </div>
 
-      {/* Top Controls + Crop-First Confirmation */}
-      <div style={{ position: 'relative', zIndex: 10, padding: '14px 14px 0', display: 'flex', flexDirection: 'column', gap: 9 }}>
-        <div className="row-between" style={{ background: 'rgba(255,255,255,0.22)', backdropFilter: 'blur(10px)', borderRadius: 99, padding: '5px 12px 5px 5px' }}>
-          <button onClick={onClose} className="spring-btn" style={{ width: 34, height: 34, borderRadius: 99, background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#14532D' }}>
-            <IconBack size={18} />
+      {/* Top Overlay Bar */}
+      <div style={{ position: 'relative', zIndex: 10, padding: '12px 14px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="row-between" style={{ background: 'rgba(16,20,17,0.58)', borderRadius: 14, padding: '4px 8px' }}>
+          <button onClick={() => { stopStream(); onClose(); }} className="btn-reset ra-icon-btn" style={{ color: '#fff' }} aria-label="Back">
+            <ChevronLeft size={22} />
           </button>
-          <span style={{ color: '#fff', fontWeight: 800, fontSize: 14.5 }}>
-            {lang === 'hi' ? 'फ़सल स्कैन (फसल पुष्टि)' : 'Scan Crop (Verified)'}
-          </span>
-          <span style={{ background: 'rgba(22,146,74,0.9)', color: '#fff', fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 99 }}>₹0</span>
-        </div>
-
-        {/* Problem mode pills */}
-        <div className="chip-row">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              onClick={() => setMode(m.id)}
-              className={`chip ${mode === m.id ? 'active' : ''}`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '6px 12px',
-                background: mode === m.id ? '#137333' : 'rgba(255,255,255,0.92)',
-                color: mode === m.id ? '#FFFFFF' : '#1F2937',
-                borderColor: mode === m.id ? '#137333' : 'transparent',
-              }}
-            >
-              <span style={{ width: 8, height: 8, borderRadius: 99, background: m.dot }} />
-              {lang === 'hi' ? m.hi : m.en}
+          <span style={{ fontSize: 15, fontWeight: 600 }}>{t('फ़सल स्कैनर', 'Crop Scanner')}</span>
+          <div className="row" style={{ gap: 2 }}>
+            <button onClick={toggleTorch} className="btn-reset ra-icon-btn" style={{ color: '#fff' }} aria-label="Flash">
+              {torch ? <Zap size={19} /> : <ZapOff size={19} />}
             </button>
-          ))}
-        </div>
-
-        {/* Step 1: Select Crop to prevent Wheat->Tea mismatch! */}
-        <div className="chip-row">
-          {VERIFY_CROPS.map((c) => (
-            <button
-              key={c}
-              onClick={() => setSelectedCrop(c)}
-              className="chip"
-              style={{
-                padding: '5px 11px',
-                fontSize: 11,
-                background: selectedCrop === c ? '#FEF3C7' : 'rgba(15,23,42,0.52)',
-                color: selectedCrop === c ? '#92400E' : '#fff',
-                border: selectedCrop === c ? '1.5px solid #F59E0B' : '1px solid rgba(255,255,255,0.28)',
-              }}
-            >
-              🌾 {c}
+            <button onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} className="btn-reset ra-icon-btn" style={{ color: '#fff' }} aria-label="Switch camera">
+              <SwitchCamera size={19} />
             </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Center Breathing Focus Frame */}
-      <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="scanner-brackets">
-          <span className="b tl" /><span className="b tr" /><span className="b bl" /><span className="b br" />
-          <span className="scanner-sweep" />
-        </div>
-      </div>
-
-      {/* Bottom Camera Tray */}
-      <div style={{ position: 'relative', zIndex: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
-          <div style={{ background: 'rgba(255,255,255,0.95)', padding: '6px 14px', borderRadius: 99, fontSize: 11.5, fontWeight: 800, color: '#14532D' }}>
-            {scanning
-              ? lang === 'hi' ? `⏳ ${selectedCrop} की जाँच हो रही है...` : `⏳ Checking ${selectedCrop}...`
-              : lang === 'hi' ? `फ़सल: ${selectedCrop} · साफ़ रोशनी में पत्ती रखें` : `Crop: ${selectedCrop} · Keep leaf inside frame`}
           </div>
         </div>
-        <div style={{ background: '#FFFFFF', borderTop: '1px solid #E5E7EB', padding: '18px 34px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <button onClick={() => fileRef.current?.click()} className="flat-btn" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, color: '#374151' }}>
-            <IconGallery size={23} />
-            <span style={{ fontSize: 12, fontWeight: 500 }}>{lang === 'hi' ? 'गैलरी' : 'Gallery'}</span>
-          </button>
 
-          <button onClick={() => handleScan()} disabled={scanning} className="flat-btn" style={{ width: 68, height: 68, borderRadius: 99, padding: 4, border: '2.5px solid #137333', background: '#FFFFFF' }} aria-label="Capture photo">
-            <div style={{ width: '100%', height: '100%', borderRadius: 99, background: '#137333' }} />
-          </button>
-
-          <button onClick={() => onShowToast(lang === 'hi' ? 'सही फ़सल चुनकर पत्ती साफ़ रोशनी में रखें।' : 'Pick exact crop and keep leaf in daylight.')} className="flat-btn" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, color: '#374151' }}>
-            <IconInfo size={23} />
-            <span style={{ fontSize: 12, fontWeight: 500 }}>{lang === 'hi' ? 'टिप्स' : 'Tips'}</span>
-          </button>
-        </div>
+        {/* Mode Selector */}
+        {!previewUrl && (
+          <div className="ra-chips">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => setMode(m.id)}
+                className="btn-reset ra-chip"
+                style={{
+                  background: mode === m.id ? '#176B43' : 'rgba(255,255,255,0.9)',
+                  color: mode === m.id ? '#FFFFFF' : '#181A17',
+                  borderColor: mode === m.id ? '#176B43' : 'transparent',
+                }}
+              >
+                {t(m.hi, m.en)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* Center Focus Brackets */}
+      <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {!previewUrl && (
+          <div className="ra-scan-frame">
+            <span className="b tl" /><span className="b tr" /><span className="b bl" /><span className="b br" />
+            <span className="ra-scan-line" />
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Controls / Confirmation Sheet */}
+      {previewUrl ? (
+        <div style={{ position: 'relative', zIndex: 10, background: 'var(--surface)', color: 'var(--text)', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: '16px 16px calc(22px + env(safe-area-inset-bottom, 0px))' }} className="stack-sm">
+          <div className="ra-card-title">{t('फ़ोटो की पुष्टि करें', 'Confirm Photo Details')}</div>
+          <div>
+            <label className="ra-label">{t('सही फ़सल चुनें (गलत पहचान रोकने हेतु)', 'Verify Crop')}</label>
+            <div className="ra-chips">
+              {CROPS.map((c) => (
+                <button key={c} onClick={() => setCrop(c)} className={`btn-reset ra-chip ${crop === c ? 'active' : ''}`}>
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="ra-label">{t('प्रभावित हिस्सा', 'Affected Part')}</label>
+            <div className="grid-4">
+              {PARTS.map((p) => (
+                <button key={p.id} onClick={() => setPart(p.id)} className={`btn-reset ra-chip ${part === p.id ? 'active' : ''}`} style={{ justifyContent: 'center', padding: '6px 4px' }}>
+                  {t(p.hi, p.en)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid-2" style={{ marginTop: 4 }}>
+            <PrimaryButton variant="outline" onClick={() => setPreviewUrl('')} disabled={analyzing}>
+              <RotateCcw size={16} /> {t('दोबारा लें', 'Retake')}
+            </PrimaryButton>
+            <PrimaryButton onClick={confirmAnalyze} disabled={analyzing}>
+              {analyzing ? <><Loader2 size={16} /> {t('जाँच जारी...', 'Checking...')}</> : <><Check size={16} /> {t('जाँच करें', 'Analyze')}</>}
+            </PrimaryButton>
+          </div>
+        </div>
+      ) : (
+        <div style={{ position: 'relative', zIndex: 10 }}>
+          {permDenied && (
+            <div style={{ margin: '0 16px 10px', background: 'rgba(24,26,23,0.84)', color: '#fff', borderRadius: 12, padding: '8px 12px', fontSize: 12, textAlign: 'center' }}>
+              {t('कैमरा अनुमति नहीं मिली — आप गैलरी से फ़ोटो चुन सकते हैं।', 'Camera unavailable — pick a photo from Gallery.')}
+            </div>
+          )}
+          <div style={{ background: 'var(--surface)', color: 'var(--text)', borderTop: '1px solid var(--border)', padding: '16px 32px calc(22px + env(safe-area-inset-bottom, 0px))', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <button onClick={() => fileRef.current?.click()} className="btn-reset" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 54 }}>
+              <ImageIcon size={22} />
+              <span style={{ fontSize: 11.5, fontWeight: 500 }}>{t('गैलरी', 'Gallery')}</span>
+            </button>
+
+            <button onClick={capture} className="btn-reset" style={{ width: 66, height: 66, borderRadius: 99, padding: 4, border: '2.5px solid var(--primary)', background: 'var(--surface)' }} aria-label="Capture photo">
+              <div style={{ width: '100%', height: '100%', borderRadius: 99, background: 'var(--primary)' }} />
+            </button>
+
+            <button onClick={() => setTipsOpen(true)} className="btn-reset" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 54 }}>
+              <HelpCircle size={22} />
+              <span style={{ fontSize: 11.5, fontWeight: 500 }}>{t('टिप्स', 'Tips')}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      <BottomSheet open={tipsOpen} onClose={() => setTipsOpen(false)} title={t('अच्छी फ़ोटो लेने के सुझाव', 'Photo Tips')}>
+        <div className="stack-xs ra-card-sub">
+          <p>• {t('पत्ती को साफ़ प्राकृतिक रोशनी में रखें, छाया न पड़ने दें।', 'Keep the leaf in bright natural daylight without shadow.')}</p>
+          <p>• {t('धब्बों या कीट के पास से स्थिर फ़ोटो लें।', 'Hold steady close to the affected spots.')}</p>
+          <p>• {t('जाँच से पहले हमेशा सही फ़सल का चुनाव करें।', 'Always confirm the exact crop before analysis.')}</p>
+        </div>
+      </BottomSheet>
 
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onFilePicked} />
     </div>

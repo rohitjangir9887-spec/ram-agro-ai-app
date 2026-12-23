@@ -1,165 +1,150 @@
-import React, { useState, useEffect } from 'react';
-import { IconBack, IconSpeaker } from '../components/Icons';
+import React, { useEffect, useState } from 'react';
+import {
+  Share2,
+  Bookmark,
+  MessageSquare,
+  Camera,
+  CheckCircle2,
+  AlertTriangle,
+  FlaskConical,
+  Leaf,
+} from 'lucide-react';
+import { AppHeader, AudioControls, PrimaryButton, StatusBadge } from '../components/ui/UiKit';
+import { NaturalLeafSvg } from '../components/AgriIcons';
 import { speakHindi, stopSpeaking } from '../services/api';
 
-const SEV_LABELS = {
-  low: ['कम ख़तरा', 'Low Risk'],
-  moderate: ['मध्यम ख़तरा', 'Moderate Risk'],
-  high: ['गंभीर ख़तरा', 'High Risk'],
-  treated: ['उपचार हो चुका', 'Treated'],
+const SEV = {
+  low: { hi: 'हल्का स्तर', en: 'Low', tone: 'info' },
+  moderate: { hi: 'मध्यम सावधानी', en: 'Moderate', tone: 'warning' },
+  high: { hi: 'गंभीर सावधानी', en: 'High', tone: 'error' },
+  treated: { hi: 'उपचार हो चुका', en: 'Treated', tone: 'success' },
 };
 
-export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt }) {
-  const [tab, setTab] = useState('chemical');
+export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, onScanAgain }) {
+  const t = (hi, en) => (lang === 'en' ? en : hi);
+  const [tab, setTab] = useState('organic');
   const [speaking, setSpeaking] = useState(false);
 
   useEffect(() => () => stopSpeaking(), []);
-
   if (!report) return null;
+
   const rx = tab === 'chemical' ? report.chemical : report.organic;
-  const sevLabel = (SEV_LABELS[report.severity] || SEV_LABELS.moderate)[lang === 'hi' ? 0 : 1];
+  const sev = SEV[report.severity] || SEV.moderate;
 
   const toggleAudio = () => {
-    if (speaking) {
-      stopSpeaking();
-      setSpeaking(false);
-      return;
-    }
-    const text =
-      lang === 'hi'
-        ? `${report.diseaseName}। ${rx?.name} की ${rx?.amount} मात्रा ${rx?.perUnit} में मिलाकर ${rx?.timing} छिड़काव करें।`
-        : `${report.diseaseName}. Mix ${rx?.amount} of ${rx?.name} per ${rx?.perUnit} and spray at ${rx?.timing}.`;
+    if (speaking) { stopSpeaking(); setSpeaking(false); return; }
+    const text = `${report.crop} — ${report.diseaseName}। ${rx?.name || ''} ${rx?.amount || ''} ${rx?.perUnit || ''}। ${t('पुष्टि के लिए कृषि विशेषज्ञ या लेबल देखें।', 'Verify with product label or agri expert.')}`;
     setSpeaking(true);
     speakHindi(text, lang, () => setSpeaking(false));
   };
 
-  const shareWhatsApp = () => {
-    const txt = `Ram Agro AI रिपोर्ट\nरोग: ${report.diseaseName}\nदवा: ${rx?.name}\nमात्रा: ${rx?.amount} / ${rx?.perUnit}\nसमय: ${rx?.timing}`;
+  const shareReport = () => {
+    const txt = `Ram Agro AI\n${t('फ़सल', 'Crop')}: ${report.crop}\n${t('विषय', 'Issue')}: ${report.diseaseName}\n${t('स्रोत', 'Source')}: ${report.subtitle}\n${rx?.name}: ${rx?.amount} / ${rx?.perUnit}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
   };
 
   return (
     <div className="stack screen-in">
-      <div className="page-top">
-        <button onClick={onBack} className="spring-btn icon-circle-btn"><IconBack /></button>
-        <h2 className="page-title">{lang === 'hi' ? 'जाँच रिपोर्ट' : 'Scan Report'}</h2>
-        <button onClick={shareWhatsApp} className="spring-btn icon-circle-btn" aria-label="Share">📤</button>
-      </div>
+      <AppHeader
+        title={t('जाँच रिपोर्ट', 'Scan Report')}
+        onBack={onBack}
+        right={
+          <>
+            <button onClick={shareReport} className="btn-reset ra-icon-btn" aria-label="Share"><Share2 size={19} /></button>
+            <button onClick={() => onSave(report)} className="btn-reset ra-icon-btn" aria-label="Save"><Bookmark size={19} /></button>
+          </>
+        }
+      />
 
-      {/* Leaf Image Banner */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden', position: 'relative', height: 176, background: 'linear-gradient(135deg,#166534,#22C55E)' }}>
+      {/* Image Banner */}
+      <div style={{ position: 'relative', height: 184, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--sage-card)' }}>
         {report.imageUrl ? (
           <img src={report.imageUrl} alt={report.diseaseName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         ) : (
-          <svg viewBox="0 0 340 160" style={{ width: '100%', height: '100%' }}>
-            <path d="M68 82 Q170 22 272 82 Q170 142 68 82 Z" fill="#4ADE80" opacity="0.85" />
-            <line x1="78" y1="82" x2="262" y2="82" stroke="#DCFCE7" strokeWidth="3.5" strokeLinecap="round" />
-            <circle cx="145" cy="68" r="10" fill="#78350F" />
-            <circle cx="204" cy="90" r="8" fill="#78350F" />
-          </svg>
+          <NaturalLeafSvg />
         )}
-        <span className={`badge ${report.severity || 'moderate'}`} style={{ position: 'absolute', top: 12, left: 12, boxShadow: '0 4px 12px rgba(0,0,0,0.14)' }}>
-          ● {sevLabel}
-        </span>
-      </div>
-
-      {/* Diagnosis Summary + Hindi Listen */}
-      <div className="card row-between" style={{ gap: 10 }}>
-        <div>
-          <h3 style={{ fontSize: 18, fontWeight: 800, color: '#0F172A' }}>{report.diseaseName}</h3>
-          <p style={{ fontSize: 12, color: '#64748B', fontWeight: 600, marginTop: 3 }}>
-            {report.subtitle}
-          </p>
+        <div style={{ position: 'absolute', top: 10, left: 10 }}>
+          <StatusBadge tone={sev.tone}>{t(sev.hi, sev.en)}</StatusBadge>
         </div>
-        <button
-          onClick={toggleAudio}
-          className="spring-btn"
-          style={{
-            background: 'linear-gradient(135deg,#16A34A,#22C55E)',
-            color: '#fff',
-            padding: '9px 14px',
-            borderRadius: 99,
-            fontSize: 12.5,
-            fontWeight: 800,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            flexShrink: 0,
-            boxShadow: '0 6px 14px rgba(22,146,74,0.28)',
-          }}
-        >
-          {speaking ? <span className="eq-bars"><span /><span /><span /><span /></span> : <IconSpeaker size={16} />}
-          {speaking ? (lang === 'hi' ? 'रोकें' : 'Stop') : (lang === 'hi' ? 'सुनें' : 'Listen')}
-        </button>
       </div>
 
-      {/* Chemical / Organic Toggle */}
-      <div className="seg-light">
-        <button className={tab === 'chemical' ? 'active' : ''} onClick={() => setTab('chemical')}>
-          🧪 {lang === 'hi' ? 'रासायनिक दवा' : 'Spray Medicine'}
-        </button>
-        <button className={tab === 'organic' ? 'active' : ''} onClick={() => setTab('organic')}>
-          🌿 {lang === 'hi' ? 'जैविक / देसी' : 'Organic / Desi'}
-        </button>
-      </div>
-
-      {/* Dosage Card */}
-      <div className="card stack-sm screen-in" key={tab}>
-        <div className="row" style={{ gap: 11 }}>
-          <div
-            className="squircle"
-            style={{
-              width: 44,
-              height: 44,
-              background: tab === 'chemical' ? 'linear-gradient(135deg,#38BDF8,#0284C7)' : 'linear-gradient(135deg,#4ADE80,#15803D)',
-              fontSize: 20,
-            }}
-          >
-            {tab === 'chemical' ? '💧' : '🌿'}
-          </div>
+      {/* Main Diagnosis Card */}
+      <section className="ra-card stack-sm">
+        <div className="row-between" style={{ alignItems: 'flex-start', gap: 10 }}>
           <div>
-            <div style={{ fontSize: 15.5, fontWeight: 800, color: '#0F172A' }}>{rx?.name}</div>
-            <div style={{ fontSize: 11.5, color: '#64748B', fontWeight: 600 }}>{rx?.type}</div>
+            <div className="ra-meta">{report.crop}{report.affectedPart ? ` · ${report.affectedPart}` : ''}</div>
+            <h2 style={{ fontSize: 18.5, fontWeight: 700, marginTop: 2 }}>{report.diseaseName}</h2>
+            <p className="ra-card-sub" style={{ marginTop: 3 }}>{report.subtitle}</p>
           </div>
+          <AudioControls speaking={speaking} onToggle={toggleAudio} labelListen={t('सुनें', 'Listen')} labelStop={t('रोकें', 'Stop')} />
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center', marginTop: 4 }}>
-          <div style={{ background: '#EFF6FF', borderRadius: 16, padding: '10px 6px' }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#1D4ED8' }}>{rx?.amount}</div>
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B' }}>{rx?.perUnit}</div>
-          </div>
-          <div style={{ background: '#FFFBEB', borderRadius: 16, padding: '10px 6px' }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#B45309' }}>{rx?.timing}</div>
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B' }}>{lang === 'hi' ? 'सही समय' : 'Best Time'}</div>
-          </div>
-          <div style={{ background: '#ECFDF3', borderRadius: 16, padding: '10px 6px' }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#15803D' }}>{rx?.repeat}</div>
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B' }}>{lang === 'hi' ? 'दोहराएँ' : 'Repeat'}</div>
-          </div>
+
+        <div className="ra-card yellow-pale" style={{ padding: '9px 12px', display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+          <AlertTriangle size={16} color="var(--warning)" style={{ flexShrink: 0, marginTop: 2 }} />
+          <span style={{ fontSize: 12, color: 'var(--warning)', lineHeight: 1.45 }}>
+            {t('यह संदर्भ मार्गदर्शन है, पक्का निदान नहीं। दवा डालने से पहले लेबल या नज़दीकी KVK विशेषज्ञ से पुष्टि करें।', 'Reference guidance only, not a confirmed lab diagnosis. Verify with product label or KVK expert.')}
+          </span>
         </div>
-      </div>
+      </section>
 
-      {/* Quick Care Tips */}
-      <div className="card stack-sm">
-        <h4 style={{ fontSize: 14.5, fontWeight: 800, color: '#0F172A' }}>
-          {lang === 'hi' ? 'बचाव के आसान उपाय' : 'Prevention Tips'}
-        </h4>
-        {(report.tips || []).map((t, i) => (
-          <div key={i} className="row" style={{ gap: 9, alignItems: 'flex-start', fontSize: 13, color: '#334155', lineHeight: 1.5 }}>
-            <span style={{ width: 20, height: 20, borderRadius: 99, background: '#16A34A', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 900, flexShrink: 0, marginTop: 2 }}>✓</span>
-            <span>{t}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Action Buttons */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <button onClick={() => onAskGpt(report.diseaseName)} className="spring-btn btn-soft">
-          🤖 {lang === 'hi' ? 'विशेषज्ञ से पूछें' : 'Ask AgriGPT'}
+      {/* Organic / Chemical Segmented Tabs */}
+      <div className="ra-seg">
+        <button className={tab === 'organic' ? 'active' : ''} onClick={() => setTab('organic')}>
+          <span className="row" style={{ justifyContent: 'center', gap: 5 }}><Leaf size={15} /> {t('जैविक / रोकथाम', 'Organic')}</span>
         </button>
-        <button onClick={() => onSave(report)} className="spring-btn btn-primary">
-          💾 {lang === 'hi' ? 'रिपोर्ट सेव करें' : 'Save Report'}
+        <button className={tab === 'chemical' ? 'active' : ''} onClick={() => setTab('chemical')}>
+          <span className="row" style={{ justifyContent: 'center', gap: 5 }}><FlaskConical size={15} /> {t('रासायनिक संदर्भ', 'Chemical Ref.')}</span>
         </button>
       </div>
+
+      {rx && (
+        <section className={`ra-card ${tab === 'organic' ? 'mint' : ''} stack-sm`}>
+          <div>
+            <div className="ra-meta">{rx.type}</div>
+            <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 2 }}>{rx.name}</div>
+          </div>
+          <div className="grid-3" style={{ textAlign: 'center' }}>
+            <div className="ra-card" style={{ padding: 9 }}>
+              <div className="tabular" style={{ fontSize: 13.5, fontWeight: 700 }}>{rx.amount || '—'}</div>
+              <div className="ra-meta" style={{ fontSize: 11 }}>{rx.perUnit || ''}</div>
+            </div>
+            <div className="ra-card" style={{ padding: 9 }}>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{rx.timing || '—'}</div>
+              <div className="ra-meta" style={{ fontSize: 11 }}>{t('समय', 'Timing')}</div>
+            </div>
+            <div className="ra-card" style={{ padding: 9 }}>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{rx.repeat || '—'}</div>
+              <div className="ra-meta" style={{ fontSize: 11 }}>{t('अंतराल', 'Interval')}</div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Prevention Tips */}
+      {(report.tips || []).length > 0 && (
+        <section className="ra-card stack-xs">
+          <h3 className="ra-card-title">{t('बचाव व देखभाल', 'Prevention & Care')}</h3>
+          {report.tips.map((tip, i) => (
+            <div key={i} className="row" style={{ alignItems: 'flex-start', gap: 8, fontSize: 13.5, color: 'var(--text-2)', paddingTop: 3 }}>
+              <CheckCircle2 size={16} color="var(--primary)" style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>{tip}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* Actions */}
+      <div className="grid-2">
+        <PrimaryButton variant="soft" onClick={() => onAskGpt(report.diseaseName)}>
+          <MessageSquare size={16} /> {t('FAQ में पूछें', 'Ask FAQ')}
+        </PrimaryButton>
+        <PrimaryButton onClick={() => onSave(report)}>
+          <Bookmark size={16} /> {t('सेव करें', 'Save Report')}
+        </PrimaryButton>
+      </div>
+      <PrimaryButton variant="outline" onClick={onScanAgain}>
+        <Camera size={16} /> {t('दोबारा स्कैन करें', 'Scan Again')}
+      </PrimaryButton>
     </div>
   );
 }

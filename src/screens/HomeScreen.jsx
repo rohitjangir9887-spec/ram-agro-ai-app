@@ -1,222 +1,514 @@
 import React, { useState } from 'react';
 import {
-  IconLeaf,
-  IconPin,
-  IconBell,
-  IconCamera,
-  IconGallery,
-  IconBug,
-  IconCalc,
-  IconQr,
-  IconMap,
-  IconTrend,
-  IconSeed,
-  IconDoc,
-  IconBot,
-  SunCloudAnimated,
-} from '../components/Icons';
+  Leaf,
+  Search,
+  Bell,
+  User,
+  MapPin,
+  RefreshCw,
+  Camera,
+  Upload,
+  Bug,
+  Droplets,
+  Wind,
+  CloudRain,
+  Sun,
+  Calculator,
+  QrCode,
+  TrendingUp,
+  Landmark,
+  Store,
+  ChevronRight,
+  Mic,
+  Send,
+  BookOpen,
+  Users,
+  ClipboardList,
+  Lightbulb,
+} from 'lucide-react';
+import {
+  WheatIcon,
+  LeafDiseaseIcon,
+  WeedIcon,
+  FarmBoundaryIcon,
+  WeatherGlyph,
+  WeatherHorizonArt,
+  NaturalLeafSvg,
+} from '../components/AgriIcons';
+import { SectionHeader, StatusBadge, AudioControls } from '../components/ui/UiKit';
+import { buildHonestWeatherSummary } from '../services/zeroCostApis';
+import { speakHindi, stopSpeaking } from '../services/api';
 
 export default function HomeScreen({
   lang,
   onToggleLang,
-  farmerName,
   locationName,
   weather,
-  mandiItems,
+  savedFarms = [],
+  mandiItems = [],
+  mandiSource,
+  articles = [],
+  unreadCount = 0,
   onNavigate,
   onOpenScanner,
   onUploadPhoto,
+  onRefreshWeather,
   onShowToast,
 }) {
-  const [wTab, setWTab] = useState('today');
+  const [wxTab, setWxTab] = useState('today');
+  const [speaking, setSpeaking] = useState(false);
+  const [wxExpanded, setWxExpanded] = useState(false);
+  const [aiQuery, setAiQuery] = useState('');
 
-  // Strict 2D uniform Material vector icons (zero emojis!)
+  const t = (hi, en) => (lang === 'en' ? en : hi);
+
+  const weatherClass = (() => {
+    const c = (weather.condition || '').toLowerCase();
+    const h = new Date().getHours();
+    if (h >= 20 || h < 5) return 'night';
+    if (c.includes('बारिश') || c.includes('rain')) return 'rain';
+    if (c.includes('बादल') || c.includes('cloud') || c.includes('कोहरा')) return 'cloudy';
+    if (weather.temp >= 28) return 'sunny';
+    return 'clear';
+  })();
+
+  const totalAreaBigha = savedFarms.reduce((s, f) => s + Number(f.areaBigha || 0), 0);
+  const primaryFarm = savedFarms[0];
+  const daysSinceSowing = primaryFarm?.sowingDate
+    ? Math.max(0, Math.floor((Date.now() - new Date(primaryFarm.sowingDate).getTime()) / 86400000))
+    : null;
+
+  const summary = buildHonestWeatherSummary({
+    location: locationName,
+    temp: weather.temp,
+    wind: weather.wind,
+    rainProb: weather.rainProb,
+    soilMoisture: weather.soilMoisture,
+    source: weather.source,
+    lang,
+  });
+
+  const toggleAudio = (e) => {
+    e.stopPropagation();
+    if (speaking) { stopSpeaking(); setSpeaking(false); return; }
+    setSpeaking(true);
+    speakHindi(summary, lang, () => setSpeaking(false));
+  };
+
   const services = [
-    { id: 'disease', labelHi: 'रोग जाँच', labelEn: 'Disease', Icon: IconLeaf, action: () => onOpenScanner('disease') },
-    { id: 'pest', labelHi: 'कीट', labelEn: 'Pest', Icon: IconBug, action: () => onOpenScanner('pest') },
-    { id: 'fert', labelHi: 'उर्वरक', labelEn: 'Fertilizer', Icon: IconCalc, action: () => onNavigate('calculator') },
-    { id: 'grain', labelHi: 'दाना हिसाब', labelEn: 'Seed Calc', Icon: IconSeed, action: () => onNavigate('grain') },
-    { id: 'map', labelHi: 'लाइव मैप', labelEn: 'Live Map', Icon: IconMap, action: () => onNavigate('map', { measure: true }) },
-    { id: 'token', labelHi: 'QR टोकन', labelEn: 'QR Token', Icon: IconQr, action: () => onNavigate('token') },
-    { id: 'mandi', labelHi: 'मंडी भाव', labelEn: 'Mandi', Icon: IconTrend, action: () => onNavigate('bazaar', { tab: 'mandi' }) },
-    { id: 'scheme', labelHi: 'योजनाएं', labelEn: 'Schemes', Icon: IconDoc, action: () => onNavigate('schemes') },
+    { id: 'farms', hi: 'मेरा खेत', en: 'My Farms', Icon: FarmBoundaryIcon, action: () => onNavigate('farms') },
+    { id: 'calc', hi: 'खाद गणना', en: 'Fertilizer', Icon: Calculator, action: () => onNavigate('calculator') },
+    { id: 'grain', hi: 'दाना हिसाब', en: 'Seed Calc', Icon: WheatIcon, action: () => onNavigate('grain') },
+    { id: 'weather', hi: 'मौसम', en: 'Weather', Icon: Sun, action: () => onNavigate('weather') },
+    { id: 'mandi', hi: 'मंडी भाव', en: 'Mandi', Icon: TrendingUp, action: () => onNavigate('bazaar', { tab: 'mandi' }) },
+    { id: 'token', hi: 'खाद टोकन', en: 'QR Token', Icon: QrCode, action: () => onNavigate('token') },
+    { id: 'schemes', hi: 'योजनाएँ', en: 'Schemes', Icon: Landmark, action: () => onNavigate('schemes') },
+    { id: 'dealers', hi: 'डीलर', en: 'Dealers', Icon: Store, action: () => onNavigate('dealers') },
   ];
 
-  const topMandi = (mandiItems || []).slice(0, 3);
+  const scanModes = [
+    { id: 'disease', hi: 'फ़सल रोग', en: 'Disease', Icon: LeafDiseaseIcon },
+    { id: 'pest', hi: 'कीट', en: 'Pest', Icon: Bug },
+    { id: 'nutrient', hi: 'पोषण कमी', en: 'Nutrient', Icon: Droplets },
+    { id: 'weed', hi: 'खरपतवार', en: 'Weed', Icon: WeedIcon },
+  ];
+
+  const sendQuickAi = () => {
+    const q = aiQuery.trim();
+    setAiQuery('');
+    onNavigate('agrigpt', q ? { question: q } : {});
+  };
 
   return (
-    <div className="stack screen-in">
-      {/* Crisp Flat Top App Bar */}
-      <header className="app-header">
-        <div className="brand-wrap">
-          <div className="brand-logo">
-            <IconLeaf size={24} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <h1 className="greeting-title">Ram Agro</h1>
-            <div className="loc-sub">
-              <IconPin size={12} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {locationName}
-              </span>
-            </div>
-          </div>
+    <div className="stack screen-in" style={{ paddingBottom: 12 }}>
+      {/* SECTION 1 — COMPACT TOP APP BAR (No giant greeting, no Install App in APK) */}
+      <header className="ra-header">
+        <div className="ra-header-brand">
+          <div className="ra-logo-mark"><Leaf size={18} /></div>
+          <span className="ra-brand-title truncate">Ram Agro AI</span>
         </div>
-        <div className="header-actions">
-          <button onClick={() => onNavigate('agrigpt')} className="flat-btn icon-circle-btn" aria-label="Certified FAQ" title="KCC/ICAR FAQ">
-            <IconBot size={19} />
+        <div className="ra-header-actions">
+          <button onClick={() => onNavigate('search')} className="btn-reset ra-icon-btn" aria-label={t('खोजें', 'Search')}>
+            <Search size={20} />
           </button>
-          <button onClick={onToggleLang} className="flat-btn pill-btn" aria-label="Toggle language">
-            {lang === 'hi' ? 'EN' : 'हिं'}
+          <button onClick={onToggleLang} className="btn-reset ra-lang-pill" aria-label="Language">
+            {lang === 'en' ? 'हिं' : 'EN'}
           </button>
-          <button
-            onClick={() => onShowToast(lang === 'hi' ? 'आज सुबह 7–10 बजे स्प्रे के लिए अनुकूल समय है।' : 'Spray window: 7–10 AM today.')}
-            className="flat-btn icon-circle-btn"
-            aria-label="Notifications"
-          >
-            <IconBell size={19} />
-            <span className="red-dot" />
+          <button onClick={() => onNavigate('notifications')} className="btn-reset ra-icon-btn" aria-label={t('सूचनाएँ', 'Notifications')}>
+            <Bell size={20} />
+            {unreadCount > 0 && <span className="ra-dot" />}
           </button>
-          <button
-            onClick={() => onNavigate('profile')}
-            className="flat-btn icon-circle-btn"
-            style={{ background: '#E6F4EA', color: '#137333', fontWeight: 700, fontSize: 13 }}
-            aria-label="Profile"
-          >
-            {(farmerName || 'R')[0].toUpperCase()}
+          <button onClick={() => onNavigate('profile')} className="btn-reset ra-icon-btn" aria-label={t('प्रोफ़ाइल', 'Profile')}>
+            <User size={20} />
           </button>
         </div>
       </header>
 
-      {/* Flat 2D Solid Weather Bar */}
-      <div className="weather-hero" onClick={() => onNavigate('weather')} style={{ cursor: 'pointer' }}>
-        <div className="row-between">
-          <div className="row" style={{ gap: 10 }}>
-            <SunCloudAnimated size={38} />
-            <div>
-              <div className="weather-temp">{weather.temp}°C</div>
-              <div className="weather-cond">{weather.condition} · {locationName.split(',')[0]}</div>
-            </div>
-          </div>
-          <div className="seg-glass" onClick={(e) => e.stopPropagation()}>
-            <button className={wTab === 'today' ? 'active' : ''} onClick={() => setWTab('today')}>
-              {lang === 'hi' ? 'आज' : 'Today'}
-            </button>
-            <button className={wTab === '6day' ? 'active' : ''} onClick={() => setWTab('6day')}>
-              {lang === 'hi' ? '6 दिन' : '6-Day'}
-            </button>
-          </div>
-        </div>
-
-        {wTab === 'today' ? (
-          <div className="weather-grid">
-            <div className="w-pill">
-              <div className="w-pill-lbl">{lang === 'hi' ? 'नमी' : 'Humidity'}</div>
-              <div className="w-pill-val">{weather.humidity}%</div>
-            </div>
-            <div className="w-pill">
-              <div className="w-pill-lbl">{lang === 'hi' ? 'हवा' : 'Wind'}</div>
-              <div className="w-pill-val">{weather.wind} km/h</div>
-            </div>
-            <div className="w-pill">
-              <div className="w-pill-lbl">{lang === 'hi' ? 'मिट्टी' : 'Soil'}</div>
-              <div className="w-pill-val">{weather.soilMoisture != null ? `${weather.soilMoisture}%` : '—'}</div>
-            </div>
-            <div className="w-pill">
-              <div className="w-pill-lbl">{lang === 'hi' ? 'बारिश' : 'Rain'}</div>
-              <div className="w-pill-val">{weather.rainProb}%</div>
-            </div>
-          </div>
-        ) : (
-          <div className="weather-grid" style={{ gridTemplateColumns: 'repeat(6, 1fr)' }}>
-            {(weather.forecast || []).slice(0, 6).map((d, i) => (
-              <div key={i} className="w-pill" style={{ textAlign: 'center', borderRight: 'none', padding: '0 2px' }}>
-                <div className="w-pill-lbl">{d.day}</div>
-                <div className="w-pill-val">{d.max}°</div>
+      {/* SECTION 2 — LIVE WEATHER DASHBOARD (MUST BE FIRST MAIN SECTION) */}
+      <section
+        className={`ra-weather-card ${weatherClass}`}
+        onClick={() => onNavigate('weather')}
+        style={{ cursor: 'pointer' }}
+        aria-label={t('लाइव मौसम', 'Live weather')}
+      >
+        <WeatherHorizonArt />
+        <div style={{ position: 'relative', zIndex: 2 }}>
+          {/* Top Row: Location + Refresh + Today/4-Day */}
+          <div className="row-between" style={{ alignItems: 'flex-start', gap: 6 }}>
+            <div className="row" style={{ minWidth: 0, gap: 6 }}>
+              <MapPin size={15} style={{ flexShrink: 0, color: 'var(--primary)' }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700 }} className="truncate">{locationName}</div>
+                <div className="ra-meta" style={{ fontSize: 11, color: 'inherit', opacity: 0.78 }}>
+                  {weather.source || 'MET Norway'} · {weather.live ? t('ताज़ा', 'Live') : t('सहेजा गया', 'Cached')}
+                </div>
               </div>
-            ))}
+              <button
+                onClick={(e) => { e.stopPropagation(); onRefreshWeather?.(); }}
+                className="btn-reset ra-icon-btn"
+                style={{ minWidth: 32, minHeight: 32 }}
+                aria-label={t('रिफ़्रेश', 'Refresh')}
+              >
+                <RefreshCw size={14} />
+              </button>
+            </div>
+            <div className="ra-wx-toggle" onClick={(e) => e.stopPropagation()}>
+              <button className={wxTab === 'today' ? 'active' : ''} onClick={() => setWxTab('today')}>
+                {t('आज', 'Today')}
+              </button>
+              <button className={wxTab === '4day' ? 'active' : ''} onClick={() => setWxTab('4day')}>
+                {t('4 दिन', '4-Day')}
+              </button>
+            </div>
           </div>
-        )}
 
-        <div className="weather-advice-strip">
-          <span>
-            {weather.sprayOk
-              ? lang === 'hi' ? 'छिड़काव समय: सुबह 7–10 बजे (अनुकूल)' : 'Spray window: 7–10 AM (Safe)'
-              : lang === 'hi' ? 'तेज़ हवा / बारिश संभावना — छिड़काव टालें' : 'Wind/rain risk — postpone spray'}
-          </span>
+          {/* Main Weather Row */}
+          <div className="row-between" style={{ marginTop: 10, alignItems: 'center' }}>
+            <div className="row" style={{ gap: 10 }}>
+              <WeatherGlyph condition={weather.condition} size={36} />
+              <div>
+                <div className="ra-weather-temp tabular">{weather.temp}°C</div>
+                <div style={{ fontSize: 12.5, opacity: 0.86 }}>
+                  {weather.condition} · {t(`महसूस ${weather.feelsLike}°`, `Feels ${weather.feelsLike}°`)}
+                </div>
+              </div>
+            </div>
+            <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
+              <StatusBadge tone={weather.sprayOk ? 'success' : 'warning'}>
+                {weather.sprayOk ? t('स्प्रे अनुकूल', 'Spray Ready') : t('हवा/बारिश सावधानी', 'Wind/Rain Caution')}
+              </StatusBadge>
+              {weather.uvIndex != null && (
+                <span style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.85 }}>UV {weather.uvIndex}</span>
+              )}
+            </div>
+          </div>
+
+          {/* Today Metrics or 4-Day Forecast */}
+          {wxTab === 'today' ? (
+            <div className="ra-wx-metrics">
+              <div>
+                <div className="ra-wx-metric-lbl"><Droplets size={12} />{t('नमी', 'Humidity')}</div>
+                <div className="ra-wx-metric-val tabular">{weather.humidity}%</div>
+              </div>
+              <div>
+                <div className="ra-wx-metric-lbl"><Wind size={12} />{t('हवा', 'Wind')}</div>
+                <div className="ra-wx-metric-val tabular">{weather.wind} km/h</div>
+              </div>
+              <div>
+                <div className="ra-wx-metric-lbl"><WheatIcon size={12} />{t('मिट्टी', 'Soil')}</div>
+                <div className="ra-wx-metric-val tabular">{weather.soilMoisture != null ? `${weather.soilMoisture}%` : '—'}</div>
+              </div>
+              <div>
+                <div className="ra-wx-metric-lbl"><CloudRain size={12} />{t('बारिश', 'Rain')}</div>
+                <div className="ra-wx-metric-val tabular">{weather.rainProb}%</div>
+              </div>
+            </div>
+          ) : (
+            <div className="ra-wx-metrics" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+              {(weather.forecast || []).slice(0, 4).map((d, i) => (
+                <div key={i} style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 600 }}>{d.day}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700 }} className="tabular">{d.max}°/{d.min}°</div>
+                  <div style={{ fontSize: 10.5, opacity: 0.8 }}>{d.rainProb}% {t('बारिश', 'rain')}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Compact AI Farming Weather Summary */}
+          <div className="ra-wx-summary" onClick={(e) => e.stopPropagation()}>
+            <div className="row-between" style={{ marginBottom: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
+                {t('खेती मौसम सारांश', 'Farming Weather Summary')}
+              </span>
+              <AudioControls
+                speaking={speaking}
+                onToggle={toggleAudio}
+                labelListen={t('सुनें', 'Listen')}
+                labelStop={t('रोकें', 'Stop')}
+              />
+            </div>
+            <p
+              style={{
+                fontSize: 12.5,
+                color: 'var(--text-2)',
+                lineHeight: 1.48,
+                display: '-webkit-box',
+                WebkitLineClamp: wxExpanded ? 8 : 2,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+              }}
+            >
+              {summary.replace(/\n+/g, ' ')}
+            </p>
+            <div className="row-between" style={{ marginTop: 4 }}>
+              <button
+                onClick={() => setWxExpanded((v) => !v)}
+                className="btn-reset"
+                style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--primary)' }}
+              >
+                {wxExpanded ? t('कम देखें', 'Less') : t('विस्तार से देखें', 'Read more')}
+              </button>
+              <button
+                onClick={() => onNavigate('weather')}
+                className="btn-reset"
+                style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-2)' }}
+              >
+                {t('पूरा मौसम ›', 'Full forecast ›')}
+              </button>
+            </div>
+          </div>
         </div>
+      </section>
+
+      {/* SECTION 3 — SMART FARM & CROP CARDS (Sage Green + Soft Yellow) */}
+      <div className="grid-2">
+        <button onClick={() => onNavigate('farms')} className="btn-reset ra-card sage stack-xs" style={{ textAlign: 'left' }}>
+          <div className="row-between">
+            <FarmBoundaryIcon size={20} />
+            <ChevronRight size={16} color="var(--text-2)" />
+          </div>
+          <div className="ra-card-title">{t('मेरा खेत', 'My Farms')}</div>
+          <div className="ra-card-sub tabular">
+            {savedFarms.length > 0
+              ? `${savedFarms.length} ${t('खेत', 'farms')} · ${totalAreaBigha.toFixed(2)} ${t('बीघा', 'Bigha')}`
+              : t('खेत जोड़ें व मापें', 'Add & measure farm')}
+          </div>
+        </button>
+
+        <button onClick={() => onNavigate('farms')} className="btn-reset ra-card yellow stack-xs" style={{ textAlign: 'left' }}>
+          <div className="row-between">
+            <WheatIcon size={20} />
+            <ChevronRight size={16} color="var(--text-2)" />
+          </div>
+          <div className="ra-card-title">{t('मेरी फसलें', 'My Crops')}</div>
+          <div className="ra-card-sub">
+            {primaryFarm?.crop
+              ? `${primaryFarm.crop}${daysSinceSowing != null ? ` · ${daysSinceSowing} ${t('दिन', 'days')}` : ''}`
+              : t('फ़सल जोड़ें', 'Add your crop')}
+          </div>
+        </button>
       </div>
 
-      {/* Primary Flat Crop Diagnosis Card */}
-      <div className="card stack-sm">
-        <div>
-          <h2 style={{ fontSize: 15.5, fontWeight: 700, color: '#111827' }}>
-            {lang === 'hi' ? 'फ़सल स्वास्थ्य जाँच' : 'Crop Health Check'}
-          </h2>
-          <p style={{ fontSize: 12.5, color: '#5F6368', marginTop: 2 }}>
-            {lang === 'hi' ? 'रोग, कीट, पोषण कमी व खरपतवार मार्गदर्शन' : 'Disease, pest, nutrient & weed guide'}
-          </p>
+      {/* SECTION 4 — SPLIT-LAYOUT PLANT & WEED SCANNER CARD */}
+      <section className="stack-xs">
+        <div className="ra-scanner-split">
+          <div className="ra-scanner-media">
+            <NaturalLeafSvg />
+          </div>
+          <div className="ra-scanner-body">
+            <div>
+              <h2 className="ra-card-title">{t('फ़सल की जाँच', 'Crop Scanner')}</h2>
+              <p className="ra-card-sub" style={{ marginTop: 2 }}>
+                {t('पत्ती की फ़ोटो से लक्षण व सही मार्गदर्शन', 'Identify symptoms with leaf photo')}
+              </p>
+            </div>
+            <button onClick={() => onOpenScanner('disease')} className="btn-reset ra-btn dark compact">
+              <Camera size={16} />
+              <span>{t('कैमरा खोलें', 'Open Camera')}</span>
+            </button>
+            <button onClick={onUploadPhoto} className="btn-reset ra-btn outline compact">
+              <Upload size={15} />
+              <span>{t('गैलरी से चुनें', 'Upload Photo')}</span>
+            </button>
+          </div>
         </div>
-        <button onClick={() => onOpenScanner('disease')} className="flat-btn btn-primary">
-          <IconCamera size={18} />
-          {lang === 'hi' ? 'कैमरा से पत्ती स्कैन करें' : 'Scan Leaf with Camera'}
-        </button>
-        <button onClick={onUploadPhoto} className="flat-btn btn-outline">
-          <IconGallery size={18} />
-          {lang === 'hi' ? 'गैलरी से फोटो अपलोड करें' : 'Upload Photo from Gallery'}
-        </button>
-      </div>
 
-      {/* Uniform 2D Flat Services Grid (exact ramagro_2d_home style!) */}
-      <div>
-        <div className="section-head">
-          <h3 className="section-title">{lang === 'hi' ? 'सेवाएं' : 'Services'}</h3>
-          <button className="section-link" onClick={() => onNavigate('articles')}>
-            {lang === 'hi' ? 'लेख व समाचार ›' : 'See all ›'}
-          </button>
-        </div>
-        <div className="services-grid">
-          {services.map(({ id, labelHi, labelEn, Icon, action }) => (
-            <button key={id} onClick={action} className="flat-btn service-card">
-              <div className="service-icon-well"><Icon size={21} /></div>
-              <span className="service-card-lbl">{lang === 'hi' ? labelHi : labelEn}</span>
+        {/* 4 compact scan mode chips */}
+        <div className="ra-chips">
+          {scanModes.map(({ id, hi, en, Icon }) => (
+            <button key={id} onClick={() => onOpenScanner(id)} className="btn-reset ra-chip">
+              <Icon size={14} />
+              <span>{t(hi, en)}</span>
             </button>
           ))}
         </div>
+      </section>
+
+      {/* SECTION 5 — MAIN SERVICES (Compact 4x2 Grid) */}
+      <section>
+        <SectionHeader
+          title={t('मुख्य सेवाएँ', 'Main Services')}
+          actionLabel={t('सभी देखें', 'All')}
+          onAction={() => onNavigate('services')}
+        />
+        <div className="ra-services-grid">
+          {services.map(({ id, hi, en, Icon, action }) => (
+            <button key={id} onClick={action} className="btn-reset ra-service-tile">
+              <div className="ra-service-icon"><Icon size={21} /></div>
+              <span className="ra-service-lbl">{t(hi, en)}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* SECTION 6 — MARKET VIEW (Compact Mandi Rates Card) */}
+      <section className="ra-card">
+        <SectionHeader
+          title={t('आज के मंडी भाव', 'Today’s Mandi Rates')}
+          actionLabel={t('सभी भाव', 'View all')}
+          onAction={() => onNavigate('bazaar', { tab: 'mandi' })}
+        />
+        <div className="ra-meta" style={{ marginTop: -6, marginBottom: 6 }}>
+          {mandiSource === 'data.gov.in' ? t('AGMARKNET लाइव स्रोत', 'AGMARKNET Live') : t('सहेजे गए संदर्भ भाव — e-NAM पर सत्यापित करें', 'Cached reference rates — verify on e-NAM')}
+        </div>
+        {mandiItems.slice(0, 4).map((m) => {
+          const tone = m.change > 0 ? 'ra-price-up' : m.change < 0 ? 'ra-price-down' : 'ra-price-flat';
+          const sign = m.change > 0 ? '+' : m.change < 0 ? '-' : '';
+          return (
+            <button
+              key={m.id}
+              onClick={() => onNavigate('bazaar', { tab: 'mandi' })}
+              className="btn-reset ra-row-item"
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>{m.commodity}</div>
+                <div className="ra-meta">{m.market} · {m.date}</div>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <span className="tabular" style={{ fontSize: 14.5, fontWeight: 700 }}>
+                  ₹{Number(m.price).toLocaleString('en-IN')}<span className="ra-meta">/{m.unit || 'Q'}</span>
+                </span>
+                <span className={`ra-badge ${tone}`} style={{ minWidth: 58, justifyContent: 'center' }}>
+                  {sign}{Math.abs(m.change || 0).toFixed(2)}%
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* SECTION 7 — TODAY'S ADVICE & TASKS */}
+      <div className="grid-2">
+        <button onClick={() => onNavigate('weather')} className="btn-reset ra-card mint stack-xs" style={{ textAlign: 'left' }}>
+          <Lightbulb size={18} color="var(--primary)" />
+          <div className="ra-card-title">{t('आज की सलाह', 'Today’s Advice')}</div>
+          <p className="ra-card-sub">
+            {weather.sprayOk
+              ? t('हवा कम है — सुबह छिड़काव हेतु मौसम उपयुक्त।', 'Calm wind — suitable for morning spray.')
+              : t('तेज़ हवा/बारिश संभावना — सिंचाई व स्प्रे जांचें।', 'Check wind/rain before field operations.')}
+          </p>
+        </button>
+
+        <button onClick={() => onNavigate('farms')} className="btn-reset ra-card beige stack-xs" style={{ textAlign: 'left' }}>
+          <ClipboardList size={18} color="var(--text)" />
+          <div className="ra-card-title">{t('आज के काम', 'Today’s Tasks')}</div>
+          <p className="ra-card-sub">
+            {primaryFarm
+              ? `${primaryFarm.name}: ${t('फ़सल व नमी जाँच करें।', 'Inspect crop & moisture.')}`
+              : t('अपना पहला खेत और बुवाई तारीख जोड़ें।', 'Add your first farm and sowing date.')}
+          </p>
+        </button>
       </div>
 
-      {/* Clean Groww-style Mandi Watchlist (NO nested card boxes!) */}
-      <div style={{ borderTop: '1px solid #EAECEF', paddingTop: 14 }}>
-        <div className="section-head" style={{ marginBottom: 4 }}>
-          <h3 className="section-title">{lang === 'hi' ? 'मंडी भाव' : 'Mandi Rates'}</h3>
-          <button className="section-link" onClick={() => onNavigate('bazaar', { tab: 'mandi' })}>
-            {lang === 'hi' ? 'सभी भाव ›' : 'View all ›'}
+      {/* SECTION 8 — LIVE FARM MAP PREVIEW */}
+      <section className="ra-card stack-sm">
+        <SectionHeader
+          title={t('खेत का नक्शा', 'Farm Map')}
+          actionLabel={t('नक्शा खोलें', 'Open Map')}
+          onAction={() => onNavigate('map')}
+        />
+        <div
+          onClick={() => onNavigate('map')}
+          style={{ height: 108, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border)', cursor: 'pointer', position: 'relative', background: 'var(--pistachio-card)' }}
+        >
+          <svg viewBox="0 0 380 110" style={{ width: '100%', height: '100%', display: 'block' }}>
+            <rect width="380" height="110" fill="var(--pistachio-card)" />
+            <rect x="20" y="14" width="76" height="40" rx="4" fill="var(--sage-card)" />
+            <rect x="114" y="10" width="84" height="44" rx="4" fill="var(--green-tint)" />
+            <rect x="218" y="14" width="90" height="40" rx="4" fill="var(--sage-card)" />
+            <path d="M0 64 Q140 54 240 66 T380 54" stroke="var(--surface)" strokeWidth="6" fill="none" />
+            <path d="M196 0 Q206 50 188 110" stroke="var(--sky-card)" strokeWidth="5" fill="none" />
+            <polygon points="88,42 146,34 162,76 102,86" fill="rgba(23,107,67,0.18)" stroke="#176B43" strokeWidth="2" />
+          </svg>
+          <div style={{ position: 'absolute', bottom: 8, left: 10, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, padding: '3px 9px', fontSize: 11.5, fontWeight: 600 }}>
+            {savedFarms.length > 0 ? `${totalAreaBigha.toFixed(2)} ${t('बीघा सहेजा गया', 'Bigha saved')}` : t('GPS से खेत सीमा मापें', 'Measure boundary with GPS')}
+          </div>
+        </div>
+        <div className="grid-2">
+          <button onClick={() => onNavigate('map')} className="btn-reset ra-btn outline compact">
+            <MapPin size={15} /> {t('नक्शा देखें', 'Open Map')}
+          </button>
+          <button onClick={() => onNavigate('map', { measure: true })} className="btn-reset ra-btn soft compact">
+            <FarmBoundaryIcon size={15} /> {t('खेत नापें', 'Measure')}
           </button>
         </div>
-        <div className="mandi-list">
-          {topMandi.map((m) => {
-            const cls = m.change > 0 ? 'up' : m.change < 0 ? 'down' : 'flat';
-            const sign = m.change > 0 ? '+' : m.change < 0 ? '-' : '';
-            return (
-              <button
-                key={m.id}
-                onClick={() => onNavigate('bazaar', { tab: 'mandi' })}
-                className="mandi-row flat-btn"
-                style={{ width: '100%', textAlign: 'left' }}
-              >
-                <div>
-                  <div className="mandi-name">{m.commodity}</div>
-                  <div className="mandi-meta">{m.market} · {m.date}</div>
-                </div>
-                <div className="mandi-price-wrap">
-                  <span className="mandi-price">₹{Number(m.price).toLocaleString('en-IN')}</span>
-                  <span className={`mandi-change ${cls}`}>{sign}{Math.abs(m.change || 0).toFixed(2)}%</span>
-                </div>
-              </button>
-            );
-          })}
+      </section>
+
+      {/* SECTION 9 — COMPACT AGRIGPT / KCC FAQ COMPOSER (No giant floating robot!) */}
+      <section className="ra-card sky stack-xs">
+        <div className="row-between">
+          <div className="ra-card-title">{t('खेती सवाल पूछें (KCC / ICAR FAQ)', 'Ask Agri Question (Offline FAQ)')}</div>
+          <button onClick={() => onNavigate('agrigpt')} className="btn-reset ra-section-link">{t('पूरी चैट', 'Full chat')}</button>
         </div>
-      </div>
+        <div className="ra-search">
+          <input
+            value={aiQuery}
+            onChange={(e) => setAiQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && sendQuickAi()}
+            placeholder={t('खेती से जुड़ा सवाल पूछें...', 'Ask a farming question...')}
+          />
+          <button onClick={() => onNavigate('agrigpt')} className="btn-reset ra-icon-btn" style={{ minWidth: 34, minHeight: 34 }} aria-label="Voice">
+            <Mic size={17} color="var(--text-2)" />
+          </button>
+          <button onClick={sendQuickAi} className="btn-reset" style={{ width: 34, height: 34, borderRadius: 9, background: 'var(--primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Send">
+            <Send size={15} />
+          </button>
+        </div>
+      </section>
+
+      {/* SECTION 10 — COMMUNITY, NEWS & LEARNING PREVIEWS */}
+      <section className="stack-xs">
+        <SectionHeader
+          title={t('समुदाय व खेती ज्ञान', 'Community & Learning')}
+          actionLabel={t('सभी लेख', 'Articles')}
+          onAction={() => onNavigate('articles')}
+        />
+        <div className="grid-2">
+          <button onClick={() => onNavigate('community')} className="btn-reset ra-card stack-xs" style={{ textAlign: 'left' }}>
+            <Users size={18} color="var(--primary)" />
+            <div className="ra-card-title">{t('किसान समुदाय', 'Community')}</div>
+            <div className="ra-meta">{t('सवाल व अनुभव साझा करें', 'Local farmer Q&A')}</div>
+          </button>
+          <button onClick={() => onNavigate('schemes')} className="btn-reset ra-card stack-xs" style={{ textAlign: 'left' }}>
+            <Landmark size={18} color="var(--primary)" />
+            <div className="ra-card-title">{t('सरकारी योजनाएँ', 'Govt Schemes')}</div>
+            <div className="ra-meta">{t('PM-KISAN, PMFBY, KCC', 'Official links')}</div>
+          </button>
+        </div>
+        {articles.slice(0, 2).map((a) => (
+          <button key={a.id} onClick={() => onNavigate('articles', { openId: a.id })} className="btn-reset ra-card row-between" style={{ textAlign: 'left' }}>
+            <div style={{ minWidth: 0 }}>
+              <div className="row" style={{ gap: 6, marginBottom: 2 }}>
+                <BookOpen size={13} color="var(--primary)" />
+                <span className="ra-meta">{a.tag} · {a.readTime}</span>
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 600 }}>{a.title}</div>
+            </div>
+            <ChevronRight size={17} color="var(--text-muted)" />
+          </button>
+        ))}
+      </section>
     </div>
   );
 }

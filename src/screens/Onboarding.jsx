@@ -1,152 +1,193 @@
 import React, { useState } from 'react';
+import {
+  Leaf,
+  Users,
+  Bell,
+  MapPin,
+  ChevronLeft,
+  ArrowRight,
+  Globe,
+  UserCheck,
+} from 'lucide-react';
+import { PrimaryButton, StatusBadge } from '../components/ui/UiKit';
 
-const SLIDES = [
+const STEPS = [
+  {
+    key: 'lang',
+    Icon: Globe,
+    bg: 'var(--sage-card)',
+    titleHi: 'अपनी भाषा चुनें',
+    titleEn: 'Choose Your Language',
+    descHi: 'आप बाद में सेटिंग्स से कभी भी भाषा बदल सकते हैं।',
+    descEn: 'You can change language anytime in Settings.',
+  },
   {
     key: 'detect',
-    titleHi: 'तुरंत रोग का पता लगाना',
-    titleEn: 'Instant Disease Detection',
-    descHi: 'सिर्फ़ एक फ़ोटो खींचें और फ़सल रोग, कीट, पोषण कमी व खरपतवार का सही इलाज जानें।',
-    descEn: 'Snap a photo to identify crop diseases, pests, deficiencies, and weeds in seconds.',
-    bg: '#ECFDF3',
-    emoji: '🌿',
-    subIcon: '📷',
-    ctaHi: 'आगे देखें',
-    ctaEn: 'Next',
+    Icon: Leaf,
+    bg: 'var(--mint-card)',
+    titleHi: 'फ़सल समस्या की जाँच',
+    titleEn: 'Check Crop Problems',
+    descHi: 'सही फ़सल चुनकर पत्ती की फ़ोटो लें और रोग, कीट, पोषण कमी व खरपतवार की जानकारी पाएं।',
+    descEn: 'Verify your crop, snap a leaf photo, and review ICAR-aligned symptom guidance.',
   },
   {
     key: 'community',
-    titleHi: 'सहायक कृषि समुदाय',
-    titleEn: 'Helpful Farmer Community',
-    descHi: 'लाखों किसान भाइयों और कृषि विशेषज्ञों से सवाल पूछें और अपना अनुभव बाँटें।',
-    descEn: 'Connect with fellow farmers and agri experts to solve crop problems faster.',
-    bg: '#FEF9C3',
-    emoji: '👨‍🌾',
-    subIcon: '💬',
-    ctaHi: 'आगे देखें',
-    ctaEn: 'Next',
+    Icon: Users,
+    bg: 'var(--yellow-card)',
+    titleHi: 'किसान समुदाय और सलाह',
+    titleEn: 'Community & Guidance',
+    descHi: 'खेती से जुड़े सवाल पूछें, ऑफ़लाइन KCC/ICAR ज्ञानकोश पढ़ें और अपने अनुभव साझा करें।',
+    descEn: 'Browse offline KCC/ICAR FAQ and share practical field notes.',
   },
   {
     key: 'notif',
-    titleHi: 'सूचनाओं की अनुमति दें',
-    titleEn: 'Enable Weather & Disease Alerts',
-    descHi: 'महत्वपूर्ण रोग रुझान, बारिश चेतावनी और उपयोगी खेती सुझाव समय पर पाने के लिए।',
-    descEn: 'Get timely disease outbreaks, rain warnings, and spray window alerts.',
-    bg: '#FFF1F2',
-    emoji: '🔔',
-    subIcon: '🌦️',
-    ctaHi: 'अनुमति दें',
-    ctaEn: 'Allow',
+    Icon: Bell,
+    bg: 'var(--peach)',
+    titleHi: 'मौसम व खेती सूचनाएँ',
+    titleEn: 'Weather & Reminders',
+    descHi: 'बारिश चेतावनी, स्प्रे समय और खेत के ज़रूरी रिमाइंडर पाने के लिए अनुमति दें।',
+    descEn: 'Allow notifications for weather alerts and farm reminders.',
   },
   {
     key: 'loc',
-    titleHi: 'लोकेशन एक्सेस की अनुमति दें',
-    titleEn: 'Enable Location Access',
-    descHi: 'आपको अपने गाँव का सटीक मौसम, मंडी भाव और नज़दीकी विक्रेता दिखाने के लिए।',
-    descEn: 'Used by Ram Agro AI to provide accurate local weather, mandi rates & dealers.',
-    bg: '#E0F2FE',
-    emoji: '📍',
-    subIcon: '🗺️',
-    ctaHi: 'शुरू करें',
-    ctaEn: 'Get Started',
+    Icon: MapPin,
+    bg: 'var(--sky-card)',
+    titleHi: 'स्थानीय मौसम व मंडी',
+    titleEn: 'Local Weather & Mandi',
+    descHi: 'आपके गाँव का मौसम, नज़दीकी मंडी और खेत नापने के लिए लोकेशन उपयोग की जाती है।',
+    descEn: 'Used for local forecasts, nearby mandis, and GPS field boundaries.',
+  },
+  {
+    key: 'profile',
+    Icon: UserCheck,
+    bg: 'var(--pistachio-card)',
+    titleHi: 'आपका संक्षिप्त परिचय',
+    titleEn: 'Quick Profile Setup',
+    descHi: 'यह जानकारी केवल आपके फ़ोन में ऑफ़लाइन सुरक्षित रहती है।',
+    descEn: 'Stored safely offline on your device.',
   },
 ];
 
-export default function Onboarding({ lang, onComplete, onRequestLocation }) {
+export default function Onboarding({ lang, onSetLang, farmerName, onSaveName, onComplete, onRequestLocation }) {
   const [step, setStep] = useState(0);
-  const slide = SLIDES[step];
+  const [nameDraft, setNameDraft] = useState(farmerName || '');
+  const s = STEPS[step];
+  const Icon = s.Icon;
 
-  const handleNext = () => {
-    if (slide.key === 'notif' && typeof Notification !== 'undefined' && Notification.requestPermission) {
+  const next = () => {
+    if (s.key === 'notif' && typeof Notification !== 'undefined' && Notification.requestPermission) {
       Notification.requestPermission().catch(() => {});
     }
-    if (slide.key === 'loc') {
+    if (s.key === 'loc') {
       onRequestLocation?.();
+    }
+    if (s.key === 'profile') {
+      if (nameDraft.trim()) onSaveName(nameDraft.trim());
       onComplete();
       return;
     }
-    if (step < SLIDES.length - 1) setStep(step + 1);
-    else onComplete();
+    setStep((x) => Math.min(STEPS.length - 1, x + 1));
   };
 
   return (
-    <div className="onboard-screen screen-in">
+    <div className="ra-onboard screen-in">
       <div className="row-between">
-        <span style={{ fontWeight: 800, fontSize: 15, color: '#14532D' }}>Ram Agro AI</span>
-        <span className="badge treated">{lang === 'hi' ? '100% मुफ़्त' : '100% Free'}</span>
+        <div className="row" style={{ gap: 8 }}>
+          {step > 0 ? (
+            <button onClick={() => setStep((x) => x - 1)} className="btn-reset ra-icon-btn" aria-label="Back">
+              <ChevronLeft size={22} />
+            </button>
+          ) : (
+            <div className="ra-logo-mark"><Leaf size={18} /></div>
+          )}
+          <span style={{ fontWeight: 700, fontSize: 16 }}>Ram Agro AI</span>
+        </div>
+        <StatusBadge tone="success">{lang === 'en' ? '₹0 Offline-First' : '₹0 ऑफ़लाइन-प्रथम'}</StatusBadge>
       </div>
 
-      <div style={{ padding: '20px 0' }}>
+      <div style={{ textAlign: 'center', padding: '16px 0' }} className="stack">
         <div
           style={{
-            width: 196,
-            height: 196,
-            borderRadius: '42%',
-            background: slide.bg,
-            margin: '0 auto 28px',
+            width: 148,
+            height: 148,
+            borderRadius: 36,
+            background: s.bg,
+            color: 'var(--primary)',
+            margin: '0 auto',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            position: 'relative',
-            boxShadow: '0 18px 40px -18px rgba(15,23,42,0.18)',
+            border: '1px solid var(--border)',
           }}
-          className="icon-float"
         >
-          <span style={{ fontSize: 78 }}>{slide.emoji}</span>
-          <span
-            style={{
-              position: 'absolute',
-              right: 8,
-              bottom: 12,
-              width: 54,
-              height: 54,
-              borderRadius: 18,
-              background: '#fff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 28,
-              boxShadow: '0 10px 22px rgba(15,23,42,0.12)',
-            }}
-          >
-            {slide.subIcon}
-          </span>
+          <Icon size={64} strokeWidth={1.5} />
         </div>
 
-        <h1 style={{ fontSize: 23, fontWeight: 800, color: '#0F172A', marginBottom: 10, lineHeight: 1.3 }}>
-          {lang === 'hi' ? slide.titleHi : slide.titleEn}
-        </h1>
-        <p style={{ fontSize: 14, color: '#64748B', lineHeight: 1.6, maxWidth: 320, margin: '0 auto' }}>
-          {lang === 'hi' ? slide.descHi : slide.descEn}
-        </p>
+        <div className="stack-xs">
+          <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text)', lineHeight: 1.35 }}>
+            {lang === 'en' ? s.titleEn : s.titleHi}
+          </h1>
+          <p className="ra-card-sub" style={{ maxWidth: 320, margin: '0 auto', fontSize: 14 }}>
+            {lang === 'en' ? s.descEn : s.descHi}
+          </p>
+        </div>
 
-        <div className="onboard-dots">
-          {SLIDES.map((s, idx) => (
-            <span key={s.key} className={idx === step ? 'active' : ''} />
-          ))}
+        {s.key === 'lang' && (
+          <div className="grid-2" style={{ maxWidth: 300, margin: '0 auto', width: '100%' }}>
+            <button
+              onClick={() => onSetLang('hi')}
+              className={`btn-reset ra-card ${lang === 'hi' ? 'sage' : ''}`}
+              style={{ textAlign: 'center', border: lang === 'hi' ? '1.5px solid var(--primary)' : '1px solid var(--border)' }}
+            >
+              <div className="ra-card-title">हिंदी</div>
+              <div className="ra-meta">प्राथमिक भाषा</div>
+            </button>
+            <button
+              onClick={() => onSetLang('en')}
+              className={`btn-reset ra-card ${lang === 'en' ? 'sage' : ''}`}
+              style={{ textAlign: 'center', border: lang === 'en' ? '1.5px solid var(--primary)' : '1px solid var(--border)' }}
+            >
+              <div className="ra-card-title">English</div>
+              <div className="ra-meta">Standard</div>
+            </button>
+          </div>
+        )}
+
+        {s.key === 'profile' && (
+          <div style={{ maxWidth: 320, margin: '0 auto', width: '100%', textAlign: 'left' }}>
+            <label className="ra-label">{lang === 'en' ? 'Your Name (Optional)' : 'आपका नाम (वैकल्पिक)'}</label>
+            <input
+              className="ra-input"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              placeholder={lang === 'en' ? 'e.g. Rohit' : 'जैसे रोहित'}
+            />
+          </div>
+        )}
+
+        <div className="ra-onboard-dots">
+          {STEPS.map((st, idx) => <span key={st.key} className={idx === step ? 'active' : ''} />)}
         </div>
       </div>
 
       <div className="row-between" style={{ gap: 12 }}>
         <button
           onClick={onComplete}
-          className="spring-btn"
-          style={{
-            background: 'transparent',
-            color: '#64748B',
-            fontWeight: 800,
-            fontSize: 14,
-            padding: '12px 16px',
-          }}
+          className="btn-reset"
+          style={{ color: 'var(--text-2)', fontWeight: 600, fontSize: 14, padding: '12px 14px', minHeight: 46 }}
         >
-          {lang === 'hi' ? 'छोड़ें' : 'Skip'}
+          {lang === 'en' ? 'Skip' : 'छोड़ें'}
         </button>
-        <button
-          onClick={handleNext}
-          className="spring-btn btn-primary"
-          style={{ width: 'auto', minWidth: 168, padding: '0 26px', borderRadius: 999 }}
-        >
-          {lang === 'hi' ? slide.ctaHi : slide.ctaEn} →
-        </button>
+        <PrimaryButton onClick={next} style={{ width: 'auto', minWidth: 168, padding: '0 22px' }}>
+          <span>
+            {s.key === 'profile'
+              ? lang === 'en' ? 'Open App' : 'ऐप शुरू करें'
+              : s.key === 'notif' || s.key === 'loc'
+              ? lang === 'en' ? 'Allow & Continue' : 'अनुमति दें'
+              : lang === 'en' ? 'Continue' : 'आगे बढ़ें'}
+          </span>
+          <ArrowRight size={17} />
+        </PrimaryButton>
       </div>
     </div>
   );

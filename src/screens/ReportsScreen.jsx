@@ -1,88 +1,135 @@
 import React, { useEffect, useState } from 'react';
-import { IconSearch } from '../components/Icons';
+import { Trash2, Share2, FileText, MapPin, Calculator, QrCode } from 'lucide-react';
+import { AppHeader, SearchBar, StatusBadge, ConfirmDialog, EmptyState } from '../components/ui/UiKit';
 import { db } from '../db/offlineDb';
 
-export default function ReportsScreen({ lang, reports, onOpenReport }) {
+export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteReport, onShowToast }) {
+  const t = (hi, en) => (lang === 'en' ? en : hi);
+  const [tab, setTab] = useState('reports');
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState('all');
-  const [savedPlots, setSavedPlots] = useState([]);
+  const [sev, setSev] = useState('all');
+  const [plots, setPlots] = useState([]);
+  const [calcs, setCalcs] = useState([]);
+  const [tokens, setTokens] = useState([]);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   useEffect(() => {
-    db.plots.orderBy('id').reverse().toArray().then(setSavedPlots).catch(() => {});
+    db.plots.orderBy('id').reverse().toArray().then(setPlots).catch(() => {});
+    db.calculations.orderBy('id').reverse().toArray().then(setCalcs).catch(() => {});
+    db.tokens.orderBy('id').reverse().toArray().then(setTokens).catch(() => {});
   }, []);
 
   const filtered = (reports || []).filter((r) => {
-    const okC = cat === 'all' || r.category === cat;
+    const okS = sev === 'all' || r.severity === sev;
     const okQ = !q.trim() || `${r.diseaseName} ${r.crop} ${r.location}`.toLowerCase().includes(q.toLowerCase());
-    return okC && okQ;
+    return okS && okQ;
   });
 
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    onDeleteReport?.(deleteTarget);
+    setDeleteTarget(null);
+    onShowToast?.(t('रिपोर्ट हटाई गई', 'Report deleted'));
+  };
+
   return (
-    <div className="stack screen-in">
-      <div className="row-between">
-        <h2 style={{ fontSize: 21, fontWeight: 800, color: '#0F172A' }}>{lang === 'hi' ? 'मेरी रिपोर्ट्स' : 'My Reports'}</h2>
-        <span className="badge treated">✓ {lang === 'hi' ? 'ऑफ़लाइन उपलब्ध' : 'Offline Ready'}</span>
+    <div className="stack-sm screen-in">
+      <AppHeader title={t('सेव रिपोर्ट व इतिहास', 'Reports & History')} right={<StatusBadge tone="success">{t('ऑफ़लाइन', 'Offline')}</StatusBadge>} />
+
+      <div className="ra-tabs">
+        <button className={`ra-tab ${tab === 'reports' ? 'active' : ''}`} onClick={() => setTab('reports')}>{t('रिपोर्ट', 'Scans')}</button>
+        <button className={`ra-tab ${tab === 'farms' ? 'active' : ''}`} onClick={() => setTab('farms')}>Plot QR</button>
+        <button className={`ra-tab ${tab === 'calcs' ? 'active' : ''}`} onClick={() => setTab('calcs')}>{t('गणना', 'Calcs')}</button>
+        <button className={`ra-tab ${tab === 'tokens' ? 'active' : ''}`} onClick={() => setTab('tokens')}>{t('टोकन', 'Tokens')}</button>
       </div>
 
-      <div className="search-pill">
-        <span style={{ color: '#64748B', display: 'inline-flex' }}><IconSearch /></span>
-        <input
-          placeholder={lang === 'hi' ? 'फसल या रोग खोजें...' : 'Search crop or disease...'}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </div>
-
-      <div className="chip-row">
-        {[['all', 'सभी', 'All'], ['disease', 'रोग', 'Diseases'], ['pest', 'कीट', 'Pests'], ['nutrient', 'पोषण', 'Nutrients'], ['weed', 'खरपतवार', 'Weeds']].map(([id, hi, en]) => (
-          <button key={id} onClick={() => setCat(id)} className={`chip ${cat === id ? 'active' : ''}`}>
-            {lang === 'hi' ? hi : en}
-          </button>
-        ))}
-      </div>
-
-      <div className="stack-sm">
-        {filtered.map((r) => (
-          <button
-            key={r.id}
-            onClick={() => onOpenReport(r)}
-            className="card spring-tile"
-            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', padding: 13 }}
-          >
-            <div style={{ width: 54, height: 54, borderRadius: 15, overflow: 'hidden', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, flexShrink: 0 }}>
-              {r.imageUrl ? <img src={r.imageUrl} alt={r.diseaseName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🌿'}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#0F172A' }}>{r.diseaseName}</div>
-              <div style={{ fontSize: 11.5, color: '#64748B', fontWeight: 600, marginTop: 2 }}>{r.crop} · {r.location}</div>
-            </div>
-            <span className={`badge ${r.severity || 'moderate'}`}>
-              {r.severity === 'treated' ? (lang === 'hi' ? 'ठीक' : 'Done') : r.severity === 'high' ? (lang === 'hi' ? 'गंभीर' : 'High') : (lang === 'hi' ? 'मध्यम' : 'Mod')}
-            </span>
-          </button>
-        ))}
-        {filtered.length === 0 && (
-          <div className="card" style={{ textAlign: 'center', color: '#64748B', fontSize: 13 }}>
-            {lang === 'hi' ? 'अभी कोई रिपोर्ट नहीं मिली।' : 'No matching reports found.'}
+      {tab === 'reports' && (
+        <div className="stack-sm">
+          <SearchBar value={q} onChange={setQ} placeholder={t('फ़सल या समस्या खोजें...', 'Search crop or issue...')} />
+          <div className="ra-chips">
+            {[['all', 'सभी', 'All'], ['low', 'हल्का', 'Low'], ['moderate', 'मध्यम', 'Mod'], ['high', 'गंभीर', 'High'], ['treated', 'ठीक', 'Treated']].map(([k, hi, en]) => (
+              <button key={k} onClick={() => setSev(k)} className={`btn-reset ra-chip ${sev === k ? 'active' : ''}`}>{t(hi, en)}</button>
+            ))}
           </div>
-        )}
-      </div>
 
-      {/* Offline Saved Plot QRs from Dexie.js */}
-      {savedPlots.length > 0 && (
-        <div className="stack-sm" style={{ marginTop: 6 }}>
-          <h3 className="section-title">📍 {lang === 'hi' ? 'सेव किए गए खेत (Plot QR)' : 'Saved Plots (QR)'}</h3>
-          {savedPlots.map((p) => (
-            <div key={p.id} className="card row-between" style={{ padding: '12px 14px' }}>
-              <div>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#14532D' }}>{p.plotCode}</div>
-                <div style={{ fontSize: 11.5, color: '#64748B', fontWeight: 600 }}>{p.areaBigha} बीघा · {p.areaAcre} एकड़</div>
-              </div>
-              <span className="badge treated">Offline</span>
+          {filtered.length === 0 ? (
+            <EmptyState icon={<FileText size={24} />} title={t('कोई रिपोर्ट नहीं मिली', 'No reports found')} />
+          ) : (
+            <div className="stack-xs">
+              {filtered.map((r) => (
+                <div key={r.id} className="ra-card row" style={{ gap: 10, padding: 12 }}>
+                  <button onClick={() => onOpenReport(r)} className="btn-reset row" style={{ flex: 1, minWidth: 0, textAlign: 'left', gap: 10 }}>
+                    <div style={{ width: 46, height: 46, borderRadius: 12, overflow: 'hidden', background: 'var(--sage-card)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      {r.imageUrl ? <img src={r.imageUrl} alt={r.diseaseName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <FileText size={20} />}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600 }} className="truncate">{r.diseaseName}</div>
+                      <div className="ra-meta">{r.crop} · {r.location}</div>
+                    </div>
+                  </button>
+                  <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${r.crop}: ${r.diseaseName}`)}`, '_blank')} className="btn-reset ra-icon-btn" style={{ minWidth: 32, minHeight: 32 }} aria-label="Share"><Share2 size={15} /></button>
+                  <button onClick={() => setDeleteTarget(r.id)} className="btn-reset ra-icon-btn" style={{ minWidth: 32, minHeight: 32, color: 'var(--error)' }} aria-label="Delete"><Trash2 size={15} /></button>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       )}
+
+      {tab === 'farms' && (
+        plots.length === 0 ? (
+          <EmptyState icon={<MapPin size={24} />} title={t('कोई Plot QR नहीं सहेजा गया', 'No Plot QR saved yet')} desc={t('लाइव मैप में खेत मापकर Plot QR सेव करें।', 'Measure a farm on Live Map to save Plot QR.')} />
+        ) : (
+          <div className="stack-xs">
+            {plots.map((p) => (
+              <div key={p.id} className="ra-card row-between">
+                <div><div className="ra-card-title">{p.plotCode}</div><div className="ra-meta tabular">{p.areaBigha} बीघा · {p.areaAcre} एकड़</div></div>
+                <StatusBadge tone="success">Offline QR</StatusBadge>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+
+      {tab === 'calcs' && (
+        calcs.length === 0 ? (
+          <EmptyState icon={<Calculator size={24} />} title={t('कोई सहेजी गई गणना नहीं', 'No saved calculations')} />
+        ) : (
+          <div className="stack-xs">
+            {calcs.map((c) => (
+              <div key={c.id} className="ra-card row-between">
+                <div><div className="ra-card-title">{c.crop} ({c.area} {c.unitLabel})</div><div className="ra-meta tabular">Urea {c.ureaKg}kg · DAP {c.dapKg}kg · MOP {c.mopKg}kg</div></div>
+                <StatusBadge tone="neutral">NPK</StatusBadge>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+
+      {tab === 'tokens' && (
+        tokens.length === 0 ? (
+          <EmptyState icon={<QrCode size={24} />} title={t('कोई स्थानीय टोकन नहीं', 'No local tokens yet')} />
+        ) : (
+          <div className="stack-xs">
+            {tokens.map((tk) => (
+              <div key={tk.id} className="ra-card row-between">
+                <div><div className="ra-card-title tabular">{tk.tokenCode}</div><div className="ra-meta">{tk.fertilizerName} × {tk.bags}</div></div>
+                <StatusBadge tone="warning">{t('स्थानीय', 'Local')}</StatusBadge>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={t('रिपोर्ट हटाएँ?', 'Delete report?')}
+        message={t('यह रिपोर्ट आपके फ़ोन से हट जाएगी।', 'This report will be removed from local storage.')}
+        confirmLabel={t('हटाएँ', 'Delete')}
+        cancelLabel={t('रद्द करें', 'Cancel')}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

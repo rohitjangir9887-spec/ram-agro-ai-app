@@ -1,0 +1,33 @@
+# Ram Agro AI — Full UI Redesign Tracker (`UI_REDESIGN_TRACKER.md`)
+
+- [x] **01. Complete Repository Audit** (`UI_AUDIT.md`, `DESIGN_SYSTEM.md`, `UI_REDESIGN_TRACKER.md`)
+- [x] **02. Install Offline Fonts & Unified Icon Library** (`lucide-react`, `@fontsource/noto-sans-devanagari`, `@fontsource/inter`)
+- [ ] **03. Centralized Design Tokens & Dark/Light/System Theme Engine** (`src/styles/tokens.css`, `src/styles/components.css`, `src/context/ThemeContext.jsx`)
+- [ ] **04. Shared Reusable Global UI Kit** (`src/components/ui/UiKit.jsx`, `src/components/AgriIcons.jsx`)
+- [ ] **05. Offline DB v2 Extension (Non-Destructive)** (`farms`, `calculations`, `notifications`, `chats`, `favorites`, `savedSchemes`, `savedArticles`)
+- [ ] **06. Onboarding & Initial Setup** (Splash, Language, Disease intro, Community intro, Notification perm, GPS perm, Profile setup + 2D cream vector art)
+- [ ] **07. Home Screen (Exact 10-Section Modern Card Design 03 Order)**
+  - [ ] Compact Top App Bar (no giant greeting, no Install App in APK)
+  - [ ] Live Weather Dashboard FIRST (`Today | 4-Day`, 4 metrics / 2×2 narrow, AI farming summary + Listen/Stop)
+  - [ ] Dual Cards: `मेरा खेत` (Sage Green) + `मेरी फसलें` (Soft Yellow)
+  - [ ] Split-Layout Plant & Weed Scanner Card (real leaf artwork + black camera button + gallery + 4 scan modes)
+  - [ ] 4×2 `मुख्य सेवाएँ` compact grid + `सभी देखें`
+  - [ ] `आज के मंडी भाव` compact card
+  - [ ] Dual Cards: `आज की सलाह` (Pale Green) + `आज के काम` (Warm Beige)
+  - [ ] Live Farm Map Preview
+  - [ ] Compact inline `AgriGPT` composer (no giant floating robot)
+  - [ ] Community, News, Learning & Schemes previews
+- [ ] **08. Weather Details Screen** (Search, Hourly, 4-Day, 6-Day, UV, Wind, Soil, Sunrise/Sunset, Listen/Pause/Stop, Observed/Forecast/Estimated/Cached badges, Alerts, Spray suitability)
+- [ ] **09. Full-Screen Camera Scanner** (Flash, camera switch, scan modes incl. Plant ID, crop verify, affected part, preview, retake, cancel/retry, zero fake progress %)
+- [ ] **10. AI Scan Report Screen** (Image, crop, issue, severity, symptoms, causes, prevention, organic vs verified chemical info, Listen/Stop, Ask AgriGPT, Save, Share, Scan Again)
+- [ ] **11. Live Map + My Farms Screen** (GPS, search, zoom, layers, rain radar, alerts, dealers/mandis, draw/GPS/undo/clear/edit, regional Bigha conversion, Plot QR, Farm diary & crop stage)
+- [ ] **12. NPK Fertilizer Calculator** (Crop, editable N-P-K, map shortcut, stepper, units, exact bags, save history, share, QR token)
+- [ ] **13. Grain, Seed, Soil & Water Calculator** (Seed count, grains/g, plant population, spacing, germination, SoilGrids, NASA POWER, FAO water budget, area converter, saved history)
+- [ ] **14. Fertilizer Local QR Token (4-Step Flow)** (Farm/crop → Fertilizer/qty → Dealer → Review + Local QR + Token History)
+- [ ] **15. Market & Store (Mandi + Bazaar + Dealers)** (State/District/Mandi/Sort/Favorites/Expand/e-NAM, Bazaar categories/details/favorites/WhatsApp enquiry, Dealers call/directions/map)
+- [ ] **16. Farmer Community** (Crop filters, search, ask w/ image, replies, copy/save/report, honest local-mode banner)
+- [ ] **17. AgriGPT / Offline KCC FAQ Chat** (New chat, history, suggested questions, copy/share/retry, voice, TTS, image attach preview, keyboard-safe, honest offline FAQ badge)
+- [ ] **18. Saved Reports & History** (Reports, Farms, Calculations, Tokens, Search, Category/Severity/Date filters, Delete confirm dialog)
+- [ ] **19. Additional Screens** (`Dealers`, `Schemes`, `Articles` + Reader, `Profile`, `Settings` [Theme/Lang/Storage/Privacy/About], `Notifications`, `Global Search`, `All Services Directory`)
+- [ ] **20. Local Leaf & Farm Visual Assets** (Generated/bundled WebP/SVG clean agriculture visuals)
+- [ ] **21. Build, Responsive Testing (320px–768px, Light/Dark, HI/EN), APK & Project ZIP, `TEST_REPORT.md`**
