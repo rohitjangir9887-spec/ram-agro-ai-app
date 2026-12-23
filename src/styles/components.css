@@ -481,7 +481,7 @@ html, body, #root {
 /* Toast */
 .ra-toast {
   position: fixed;
-  bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--nav-h) + 64px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   background: #1C1D1B;
@@ -495,6 +495,20 @@ html, body, #root {
   text-align: center;
   white-space: normal;
   animation: raFadeIn 0.16s ease both;
+}
+.ra-scan-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.ra-scan-modes .ra-chip {
+  justify-content: center;
+  padding: 6px 6px;
+  font-size: 11.5px;
+  min-width: 0;
+}
+@media (max-width: 359px) {
+  .ra-scan-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 [data-theme="dark"] .ra-toast { background: #E4F2DF; color: #14271A; }
 

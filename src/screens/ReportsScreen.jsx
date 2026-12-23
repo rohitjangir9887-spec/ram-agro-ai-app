@@ -36,11 +36,11 @@ export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteRep
     <div className="stack-sm screen-in">
       <AppHeader title={t('सेव रिपोर्ट व इतिहास', 'Reports & History')} right={<StatusBadge tone="success">{t('ऑफ़लाइन', 'Offline')}</StatusBadge>} />
 
-      <div className="ra-tabs">
-        <button className={`ra-tab ${tab === 'reports' ? 'active' : ''}`} onClick={() => setTab('reports')}>{t('रिपोर्ट', 'Scans')}</button>
-        <button className={`ra-tab ${tab === 'farms' ? 'active' : ''}`} onClick={() => setTab('farms')}>Plot QR</button>
-        <button className={`ra-tab ${tab === 'calcs' ? 'active' : ''}`} onClick={() => setTab('calcs')}>{t('गणना', 'Calcs')}</button>
-        <button className={`ra-tab ${tab === 'tokens' ? 'active' : ''}`} onClick={() => setTab('tokens')}>{t('टोकन', 'Tokens')}</button>
+      <div className="ra-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'reports'} className={`ra-tab ${tab === 'reports' ? 'active' : ''}`} onClick={() => setTab('reports')}>{t('रिपोर्ट', 'Scans')}</button>
+        <button role="tab" aria-selected={tab === 'farms'} className={`ra-tab ${tab === 'farms' ? 'active' : ''}`} onClick={() => setTab('farms')}>Plot QR</button>
+        <button role="tab" aria-selected={tab === 'calcs'} className={`ra-tab ${tab === 'calcs' ? 'active' : ''}`} onClick={() => setTab('calcs')}>{t('गणना', 'Calcs')}</button>
+        <button role="tab" aria-selected={tab === 'tokens'} className={`ra-tab ${tab === 'tokens' ? 'active' : ''}`} onClick={() => setTab('tokens')}>{t('टोकन', 'Tokens')}</button>
       </div>
 
       {tab === 'reports' && (

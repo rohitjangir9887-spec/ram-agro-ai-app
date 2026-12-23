@@ -335,11 +335,11 @@ export default function HomeScreen({
         </div>
 
         {/* 4 compact scan mode chips */}
-        <div className="ra-chips">
+        <div className="ra-scan-modes">
           {scanModes.map(({ id, hi, en, Icon }) => (
             <button key={id} onClick={() => onOpenScanner(id)} className="btn-reset ra-chip">
-              <Icon size={14} />
-              <span>{t(hi, en)}</span>
+              <Icon size={13} />
+              <span className="truncate">{t(hi, en)}</span>
             </button>
           ))}
         </div>
