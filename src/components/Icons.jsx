@@ -1,141 +1,144 @@
 import React from 'react';
 
+// Strictly uniform 2D flat Material/Lucide line icons (stroke 1.8, zero 3D, zero gloss)
+const S = (size, sw = 1.9) => ({
+  width: size,
+  height: size,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: sw,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+});
+
 export const IconLeaf = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M17.5 3.5c-4.9.3-9.2 3-11.2 7.5-.7 1.6-1 3.3-.9 5l-1.9 1.9a1 1 0 1 0 1.4 1.4l1.9-1.9c1.7.1 3.4-.2 5-.9 4.5-2 7.2-6.3 7.5-11.2a1.7 1.7 0 0 0-1.8-1.8Zm-6.8 10.6c-.8.4-1.6.6-2.5.6.3-.9.7-1.7 1.2-2.4 1.4-2 3.4-3.6 5.8-4.4a1 1 0 0 1 .7 1.9c-2 .7-3.7 2-4.8 3.6l-.4.7Z" />
-  </svg>
+  <svg {...S(size)}><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></svg>
 );
 
-export const IconCamera = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M9 4a2 2 0 0 0-1.6.8L6.2 6.5H4.5A2.5 2.5 0 0 0 2 9v9a2.5 2.5 0 0 0 2.5 2.5h15A2.5 2.5 0 0 0 22 18V9a2.5 2.5 0 0 0-2.5-2.5h-1.7l-1.2-1.7A2 2 0 0 0 15 4H9Zm3 5.2a4.3 4.3 0 1 1 0 8.6 4.3 4.3 0 0 1 0-8.6Z" />
-  </svg>
+export const IconCamera = ({ size = 20 }) => (
+  <svg {...S(size)}><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" /></svg>
 );
 
-export const IconGallery = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M5 3.5A2.5 2.5 0 0 0 2.5 6v12A2.5 2.5 0 0 0 5 20.5h14a2.5 2.5 0 0 0 2.5-2.5V6A2.5 2.5 0 0 0 19 3.5H5Zm3.5 5a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6ZM5.8 17l3.8-4.5a1 1 0 0 1 1.5-.04l2.1 2.2 1.8-2.3a1 1 0 0 1 1.6.03L19 17H5.8Z" />
-  </svg>
+export const IconGallery = ({ size = 20 }) => (
+  <svg {...S(size)}><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg>
 );
 
-export const IconHome = ({ size = 21 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 3 3.5 10.2a1 1 0 0 0 .65 1.76H5.5v7.5A2 2 0 0 0 7.5 21.5h3v-5a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v5h3a2 2 0 0 0 2-2V12h1.35a1 1 0 0 0 .65-1.76L12 3Z" />
-  </svg>
+export const IconHome = ({ size = 20, filled = false }) =>
+  filled ? (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 11h2.5v9h5v-5.5h3V20h5v-9H21L12 3Z" /></svg>
+  ) : (
+    <svg {...S(size)}><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
+  );
+
+export const IconMap = ({ size = 20 }) => (
+  <svg {...S(size)}><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" /><line x1="9" y1="3" x2="9" y2="18" /><line x1="15" y1="6" x2="15" y2="21" /></svg>
 );
 
-export const IconMap = ({ size = 21 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M9 4 3.5 6.3a1 1 0 0 0-.6.9v12a1 1 0 0 0 1.4.9L9 18l6 2 5.5-2.3a1 1 0 0 0 .6-.9v-12a1 1 0 0 0-1.4-.9L15 6 9 4Zm1 2.4 4 1.3v10l-4-1.3v-10Z" />
-  </svg>
+export const IconShop = ({ size = 20, filled = false }) =>
+  filled ? (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4H6Zm6 12a4 4 0 0 1-4-4h2a2 2 0 1 0 4 0h2a4 4 0 0 1-4 4Z" /></svg>
+  ) : (
+    <svg {...S(size)}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
+  );
+
+export const IconCommunity = ({ size = 20 }) => (
+  <svg {...S(size)}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
 );
 
-export const IconShop = ({ size = 21 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3h13A1.5 1.5 0 0 1 20 4.5L21 9a3 3 0 0 1-1 2.24V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7.76A3 3 0 0 1 3 9l1-4.5Zm5 10.5h6v4H9v-4Z" />
-  </svg>
-);
-
-export const IconCommunity = ({ size = 21 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5v-8Zm4 3a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2H8Zm0 3.5a1 1 0 1 0 0 2h5a1 1 0 1 0 0-2H8Z" />
-  </svg>
-);
-
-export const IconReports = ({ size = 21 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M7 3a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5v-13A2.5 2.5 0 0 0 17 3H7Zm2 6a1 1 0 0 1 1-1h4a1 1 0 1 1 0 2h-4a1 1 0 0 1-1-1Zm0 4a1 1 0 0 1 1-1h4a1 1 0 1 1 0 2h-4a1 1 0 0 1-1-1Z" />
-  </svg>
+export const IconReports = ({ size = 20 }) => (
+  <svg {...S(size)}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="13" y2="17" /></svg>
 );
 
 export const IconBell = ({ size = 20 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5v3.2L4 14.8a1 1 0 0 0 .85 1.5h14.3a1 1 0 0 0 .85-1.5l-1.5-2.6V9A6.5 6.5 0 0 0 12 2.5Zm-2.5 15a2.5 2.5 0 0 0 5 0h-5Z" />
-  </svg>
+  <svg {...S(size)}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
 );
 
 export const IconPin = ({ size = 14 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z" />
-  </svg>
+  <svg {...S(size)}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>
 );
 
-export const IconShield = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1.2 13.6L7.5 12.3l1.4-1.4 1.9 1.9 4.3-4.3 1.4 1.4-5.7 5.7Z" />
-  </svg>
+export const IconUser = ({ size = 20 }) => (
+  <svg {...S(size)}><circle cx="12" cy="8" r="4" /><path d="M20 21a8 8 0 0 0-16 0" /></svg>
 );
 
-export const IconAlertShield = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 2.5 4.5 5.6v5.6c0 4.8 3.2 9.2 7.5 10.3 4.3-1.1 7.5-5.5 7.5-10.3V5.6L12 2.5Zm0 6a1.1 1.1 0 0 1 1.1 1.1v3.2a1.1 1.1 0 0 1-2.2 0V9.6A1.1 1.1 0 0 1 12 8.5Zm0 8.2a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z" />
-  </svg>
+export const IconShield = ({ size = 16 }) => (
+  <svg {...S(size)}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></svg>
 );
 
-export const IconBug = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M9 5.5a3 3 0 1 1 6 0v.7h1.2a1 1 0 1 1 0 2H15v1.3h3a1 1 0 1 1 0 2h-2.4c.1.5.1 1 .1 1.5s0 1-.1 1.5H18a1 1 0 1 1 0 2h-3a4.9 4.9 0 0 1-6 0H6a1 1 0 1 1 0-2h2.4a6 6 0 0 1 0-3H6a1 1 0 1 1 0-2h3V8.2H7.8a1 1 0 0 1 0-2H9v-.7Z" />
-  </svg>
+export const IconBug = ({ size = 20 }) => (
+  <svg {...S(size)}><rect x="8" y="6" width="8" height="14" rx="4" /><path d="m19 7-3 2M5 7l3 2M19 19l-3-2M5 19l3-2M20 13h-4M4 13h4M10 4l1 2M14 4l-1 2" /></svg>
 );
 
-export const IconDrop = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 2.5s6.5 7.4 6.5 11.8a6.5 6.5 0 0 1-13 0C5.5 9.9 12 2.5 12 2.5Zm-2 12.2a2.5 2.5 0 0 0 2.8 2.4.8.8 0 1 0-.2-1.6 1 1 0 0 1-1-.9.8.8 0 0 0-1.6.1Z" />
-  </svg>
+export const IconCalc = ({ size = 20 }) => (
+  <svg {...S(size)}><rect x="4" y="2" width="16" height="20" rx="2" /><line x1="8" y1="6" x2="16" y2="6" /><line x1="8" y1="12" x2="10" y2="12" /><line x1="14" y1="12" x2="16" y2="12" /><line x1="8" y1="16" x2="10" y2="16" /><line x1="14" y1="16" x2="16" y2="16" /></svg>
 );
 
-export const IconGrass = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 20c0-5.2-2.2-9.8-6-13 2.5 1 4.5 3.1 5.6 5.7-.3-3.6.3-7.2 1.9-10.2.8 3.6 1 7.1.3 10.6 1.2-2.7 3-4.9 5.2-6.1-2.8 3.3-4.6 7.8-4.8 13H12Z" />
-  </svg>
+export const IconQr = ({ size = 20 }) => (
+  <svg {...S(size)}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" /></svg>
 );
 
-export const IconBot = ({ size = 24 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 2c-.7 0-1.4.4-1.7 1.1-.6 1.2-1.5 2-2.8 2.4-.2 0-.4.2-.5.4A6.5 6.5 0 0 0 5 11v2a5 5 0 0 0 5 5h1l3 3v-3a5 5 0 0 0 5-5v-2a6.5 6.5 0 0 0-6.5-6.5h-.3c-.3-1.4.4-2.5 1.3-2.5H12Zm-2.5 8.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm5 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z" />
-  </svg>
+export const IconTrend = ({ size = 20 }) => (
+  <svg {...S(size)}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></svg>
 );
 
+export const IconSeed = ({ size = 20 }) => (
+  <svg {...S(size)}><path d="M12 22V12" /><path d="M12 12C12 7 16 3 21 3c0 5-4 9-9 9Z" /><path d="M12 15C12 10 8 6 3 6c0 5 4 9 9 9Z" /></svg>
+);
+
+export const IconDoc = ({ size = 20 }) => (
+  <svg {...S(size)}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 15l2 2 4-4" /></svg>
+);
+
+export const IconBottle = ({ size = 20 }) => (
+  <svg {...S(size)}><path d="M10 2h4M10 2v4l-3 3v11a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9l-3-3V2" /><line x1="7" y1="14" x2="17" y2="14" /></svg>
+);
+
+export const IconBag = ({ size = 20 }) => (
+  <svg {...S(size)}><path d="M7 6V4h10v2l2 3v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9l2-3Z" /><path d="M9 14c1.5-2 4.5-2 6 0" /></svg>
+);
+
+export const IconAlertShield = ({ size = 20 }) => <IconLeaf size={size} />;
+export const IconDrop = ({ size = 20 }) => (
+  <svg {...S(size)}><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" /></svg>
+);
+export const IconGrass = ({ size = 20 }) => <IconSeed size={size} />;
+export const IconBot = ({ size = 18 }) => (
+  <svg {...S(size)}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+);
 export const IconBack = ({ size = 20 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-    <path d="m15 18-6-6 6-6" />
-  </svg>
+  <svg {...S(size, 2.1)}><path d="m15 18-6-6 6-6" /></svg>
 );
-
 export const IconSearch = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.5-3.5" />
-  </svg>
+  <svg {...S(size)}><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
 );
-
-export const IconSpeaker = ({ size = 17 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M11 5 6 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3l5 4a1 1 0 0 0 1.6-.8V5.8A1 1 0 0 0 11 5Zm4.5 3.5a1 1 0 0 0-.2 1.4 3.5 3.5 0 0 1 0 4.2 1 1 0 1 0 1.6 1.2 5.5 5.5 0 0 0 0-6.6 1 1 0 0 0-1.4-.2Z" />
-  </svg>
+export const IconSpeaker = ({ size = 16 }) => (
+  <svg {...S(size)}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /></svg>
 );
-
 export const IconMic = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 2.5a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 7 0V6A3.5 3.5 0 0 0 12 2.5ZM6 11a1 1 0 1 0-2 0 8 8 0 0 0 7 7.93V21H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.07A8 8 0 0 0 20 11a1 1 0 1 0-2 0 6 6 0 1 1-12 0Z" />
-  </svg>
+  <svg {...S(size)}><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="22" /></svg>
 );
 
-export const SunCloudAnimated = ({ size = 56 }) => (
-  <svg width={size} height={size} viewBox="0 0 64 64" style={{ filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.12))' }}>
-    <circle cx="28" cy="26" r="16" fill="#FDE047" className="sun-glow" />
-    <g className="sun-rays" stroke="#FEF08A" strokeWidth="3.2" strokeLinecap="round">
-      <line x1="28" y1="4" x2="28" y2="9" />
-      <line x1="28" y1="43" x2="28" y2="48" />
-      <line x1="6" y1="26" x2="11" y2="26" />
-      <line x1="45" y1="26" x2="50" y2="26" />
-      <line x1="12.5" y1="10.5" x2="16" y2="14" />
-      <line x1="40" y1="38" x2="43.5" y2="41.5" />
-      <line x1="43.5" y1="10.5" x2="40" y2="14" />
-    </g>
-    <circle cx="28" cy="26" r="12" fill="#FACC15" />
-    <g className="cloud-a">
-      <path d="M24 50h26a9 9 0 0 0 1-17.9A11 11 0 0 0 30.5 31a7.5 7.5 0 0 0-6.5 19Z" fill="#fff" />
+export const IconScanFrame = ({ size = 20 }) => (
+  <svg {...S(size)}><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /><circle cx="12" cy="12" r="3" /></svg>
+);
+
+export const IconInfo = ({ size = 20 }) => (
+  <svg {...S(size)}><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+);
+
+export const SunCloudAnimated = ({ size = 40 }) => (
+  <svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+    <circle cx="18" cy="18" r="7.5" fill="#F9AB00" />
+    <g stroke="#F9AB00" strokeWidth="2.4" strokeLinecap="round">
+      <line x1="18" y1="3" x2="18" y2="6.2" />
+      <line x1="18" y1="29.8" x2="18" y2="33" />
+      <line x1="3" y1="18" x2="6.2" y2="18" />
+      <line x1="29.8" y1="18" x2="33" y2="18" />
+      <line x1="7.4" y1="7.4" x2="9.7" y2="9.7" />
+      <line x1="26.3" y1="26.3" x2="28.6" y2="28.6" />
+      <line x1="28.6" y1="7.4" x2="26.3" y2="9.7" />
+      <line x1="9.7" y1="26.3" x2="7.4" y2="28.6" />
     </g>
   </svg>
 );

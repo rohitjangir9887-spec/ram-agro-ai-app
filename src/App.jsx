@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   IconHome,
   IconCommunity,
-  IconCamera,
+  IconScanFrame,
   IconShop,
   IconReports,
   IconBot,
@@ -15,8 +15,7 @@ import ReportScreen from './screens/ReportScreen';
 import LiveMapScreen from './screens/LiveMapScreen';
 import CalculatorScreen from './screens/CalculatorScreen';
 import TokenScreen from './screens/TokenScreen';
-import BazaarScreen from './screens/BazaarScreen';
-import MandiScreen from './screens/MandiScreen';
+import MarketStoreScreen from './screens/MarketStoreScreen';
 import CommunityScreen from './screens/CommunityScreen';
 import AgriGptScreen from './screens/AgriGptScreen';
 import ReportsScreen from './screens/ReportsScreen';
@@ -47,11 +46,11 @@ const DEFAULT_WEATHER = {
   wind: 8,
   rainMm: 0,
   rainProb: 8,
-  soilMoisture: 14,
+  soilMoisture: null,
   condition: 'साफ़ आसमान',
   maxTemp: 23,
   minTemp: 11,
-  sunset: '17:41',
+  sunset: '—',
   sprayOk: true,
   forecast: [
     { day: 'गुरु', max: 26, min: 11, rainProb: 0, icon: '🌫️' },
@@ -61,16 +60,17 @@ const DEFAULT_WEATHER = {
     { day: 'सोम', max: 19, min: 8, rainProb: 0, icon: '☀️' },
     { day: 'मंगल', max: 22, min: 9, rainProb: 0, icon: '☀️' },
   ],
+  source: 'MET Norway (api.met.no)',
 };
 
 export default function App() {
   const [onboarded, setOnboarded] = useState(() => localStorage.getItem('ram_agro_onboarded') === '1');
-  const [lang, setLang] = useState(() => localStorage.getItem('ram_agro_lang') || 'hi');
+  const [lang, setLang] = useState(() => localStorage.getItem('ram_agro_lang') || 'en');
   const [farmerName, setFarmerName] = useState(() => localStorage.getItem('ram_agro_farmer_name') || 'रोहित');
   const [screen, setScreen] = useState('home');
   const [screenMeta, setScreenMeta] = useState({});
-  const [coords, setCoords] = useState({ lat: 26.9124, lng: 75.7873 }); // Jaipur, RJ default
-  const [locationName, setLocationName] = useState('जयपुर, राजस्थान');
+  const [coords, setCoords] = useState({ lat: 26.9124, lng: 75.7873 });
+  const [locationName, setLocationName] = useState('Jaipur, RJ');
   const [weather, setWeather] = useState(DEFAULT_WEATHER);
   const [health, setHealth] = useState(null);
 
@@ -84,14 +84,30 @@ export default function App() {
   const [schemes, setSchemes] = useState(OFFLINE_SCHEMES);
   const [articles, setArticles] = useState(OFFLINE_ARTICLES);
   const [activeReport, setActiveReport] = useState(null);
+  const [cart, setCart] = useState({});
   const [toast, setToast] = useState('');
   const homeUploadRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const mainRef = useRef(null);
 
   const showToast = (msg) => {
     setToast(msg);
     clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToast(''), 2600);
+    toastTimerRef.current = setTimeout(() => setToast(''), 2500);
+  };
+
+  const handleAddToCart = (product) => {
+    setCart((prev) => ({ ...prev, [product.id]: (prev[product.id] || 0) + 1 }));
+    showToast(lang === 'hi' ? `${product.brand} सूची में जुड़ा` : `Added ${product.brand}`);
+  };
+
+  const handleDecCart = (id) => {
+    setCart((prev) => {
+      const next = { ...prev };
+      if ((next[id] || 0) <= 1) delete next[id];
+      else next[id] -= 1;
+      return next;
+    });
   };
 
   const toggleLang = () => {
@@ -115,7 +131,6 @@ export default function App() {
     );
   };
 
-  // Load ₹0-first MET Norway (fallback Open-Meteo) weather
   useEffect(() => {
     fetchZeroCostWeather(coords.lat, coords.lng, lang).then(setWeather).catch(() => {});
   }, [coords.lat, coords.lng, lang]);
@@ -138,8 +153,6 @@ export default function App() {
     try { localStorage.setItem('ram_agro_reports', JSON.stringify(reports.slice(0, 30))); } catch {}
   }, [reports]);
 
-  const mainRef = useRef(null);
-
   const navigate = (target, meta = {}) => {
     setScreenMeta(meta);
     setScreen(target);
@@ -147,9 +160,7 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
-  const openScanner = (mode = 'disease', initialImage = '') => {
-    navigate('scanner', { mode, initialImage });
-  };
+  const openScanner = (mode = 'disease', initialImage = '') => navigate('scanner', { mode, initialImage });
 
   const handleHomeUpload = (e) => {
     const file = e.target.files?.[0];
@@ -183,7 +194,7 @@ export default function App() {
   }
 
   const hideDock = screen === 'scanner';
-  const showFloatingGpt = !['scanner', 'agrigpt', 'map'].includes(screen);
+  const showFloatingFaq = screen === 'home';
 
   return (
     <div className="app-shell">
@@ -203,24 +214,28 @@ export default function App() {
           />
         )}
 
-        {screen === 'weather' && (
-          <WeatherScreen
+        {(screen === 'bazaar' || screen === 'mandi') && (
+          <MarketStoreScreen
+            key={screenMeta.tab || screen}
             lang={lang}
-            locationName={locationName}
-            weather={weather}
-            onBack={() => navigate('home')}
-            onShowToast={showToast}
+            initialTab={screenMeta.tab || (screen === 'mandi' ? 'mandi' : 'mandi')}
+            mandiItems={mandi.items}
+            mandiSource={mandi.source}
+            products={products}
+            dealers={dealers}
+            cart={cart}
+            onAddToCart={handleAddToCart}
+            onDecCart={handleDecCart}
+            onOpenProfile={() => navigate('profile')}
           />
         )}
 
+        {screen === 'weather' && (
+          <WeatherScreen lang={lang} locationName={locationName} weather={weather} onBack={() => navigate('home')} onShowToast={showToast} />
+        )}
+
         {screen === 'grain' && (
-          <GrainCalcScreen
-            lang={lang}
-            coords={coords}
-            weather={weather}
-            onBack={() => navigate('home')}
-            onShowToast={showToast}
-          />
+          <GrainCalcScreen lang={lang} coords={coords} weather={weather} onBack={() => navigate('home')} onShowToast={showToast} />
         )}
 
         {screen === 'report' && (
@@ -255,69 +270,29 @@ export default function App() {
         )}
 
         {screen === 'token' && (
-          <TokenScreen
-            lang={lang}
-            farmerName={farmerName}
-            prefill={screenMeta.prefill}
-            onBack={() => navigate('home')}
-            onShowToast={showToast}
-          />
-        )}
-
-        {screen === 'bazaar' && (
-          <BazaarScreen lang={lang} products={products} onShowToast={showToast} />
-        )}
-
-        {screen === 'mandi' && (
-          <MandiScreen lang={lang} items={mandi.items} source={mandi.source} onBack={() => navigate('home')} />
+          <TokenScreen lang={lang} farmerName={farmerName} prefill={screenMeta.prefill} onBack={() => navigate('home')} onShowToast={showToast} />
         )}
 
         {screen === 'community' && (
-          <CommunityScreen
-            lang={lang}
-            farmerName={farmerName}
-            locationName={locationName}
-            posts={posts}
-            setPosts={setPosts}
-            onShowToast={showToast}
-          />
+          <CommunityScreen lang={lang} farmerName={farmerName} locationName={locationName} posts={posts} setPosts={setPosts} onShowToast={showToast} />
         )}
 
         {screen === 'agrigpt' && (
-          <AgriGptScreen
-            lang={lang}
-            locationName={locationName}
-            initialQuestion={screenMeta.question || ''}
-            onBack={() => navigate('home')}
-            onShowToast={showToast}
-          />
+          <AgriGptScreen lang={lang} locationName={locationName} initialQuestion={screenMeta.question || ''} onBack={() => navigate('home')} onShowToast={showToast} />
         )}
 
         {screen === 'reports' && (
-          <ReportsScreen
-            lang={lang}
-            reports={reports}
-            onOpenReport={(r) => { setActiveReport(r); navigate('report'); }}
-          />
+          <ReportsScreen lang={lang} reports={reports} onOpenReport={(r) => { setActiveReport(r); navigate('report'); }} />
         )}
 
         {screen === 'dealers' && <DealersScreen lang={lang} dealers={dealers} onBack={() => navigate('home')} />}
         {screen === 'schemes' && <SchemesScreen lang={lang} schemes={schemes} onBack={() => navigate('home')} />}
         {screen === 'articles' && <ArticlesScreen lang={lang} articles={articles} onBack={() => navigate('home')} />}
         {screen === 'profile' && (
-          <ProfileScreen
-            lang={lang}
-            farmerName={farmerName}
-            setFarmerName={setFarmerName}
-            health={health}
-            onBack={() => navigate('home')}
-            onRefreshHealth={refreshHealth}
-            onShowToast={showToast}
-          />
+          <ProfileScreen lang={lang} farmerName={farmerName} setFarmerName={setFarmerName} health={health} onBack={() => navigate('home')} onRefreshHealth={refreshHealth} onShowToast={showToast} />
         )}
       </main>
 
-      {/* Fullscreen Camera Scanner */}
       {screen === 'scanner' && (
         <ScannerScreen
           lang={lang}
@@ -326,53 +301,65 @@ export default function App() {
           locationName={locationName}
           onClose={() => navigate('home')}
           onShowToast={showToast}
-          onResult={(rep) => {
-            setActiveReport(rep);
-            navigate('report');
-          }}
+          onResult={(rep) => { setActiveReport(rep); navigate('report'); }}
         />
       )}
 
-      {/* Floating Offline KCC / ICAR FAQ Button */}
-      {showFloatingGpt && (
-        <button
-          onClick={() => navigate('agrigpt')}
-          className="floating-gpt chat-bob spring-btn"
-          aria-label="Open Certified KCC/ICAR FAQ"
-          title="KCC / ICAR ऑफ़लाइन FAQ"
-        >
-          <IconBot size={26} />
-        </button>
-      )}
+      {(screen === 'bazaar' || screen === 'mandi') && (() => {
+        let count = 0;
+        let total = 0;
+        const lines = [];
+        for (const [id, qty] of Object.entries(cart)) {
+          const item = (products || []).find((p) => p.id === id);
+          if (!item) continue;
+          count += qty;
+          total += item.price * qty;
+          lines.push(`${item.name} × ${qty} (₹${item.price * qty})`);
+        }
+        if (!count) return null;
+        const orderOnWhatsApp = () => {
+          const msg = `नमस्ते, मुझे Ram Agro बाज़ार से इन उत्पादों की उपलब्धता/दाम चाहिए:\n${lines.join('\n')}\nकुल अनुमानित: ₹${total}`;
+          window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+        };
+        return (
+          <div className="flat-cart-bar">
+            <span>
+              {count} {lang === 'hi' ? 'उत्पाद' : count === 1 ? 'item' : 'items'} · ₹{total.toLocaleString('en-IN')}
+            </span>
+            <button onClick={orderOnWhatsApp} className="flat-btn" style={{ color: '#FFFFFF', fontWeight: 700, fontSize: 13 }}>
+              {lang === 'hi' ? 'ऑर्डर पूछताछ ›' : 'Order Inquiry ›'}
+            </button>
+          </div>
+        );
+      })()}
 
-      {/* Floating Pill Bottom Navigation Dock */}
+      {/* Standard Flat Android Material 3 Bottom Nav Bar (exact mockup!) */}
       {!hideDock && (
-        <nav className="bottom-dock" aria-label="Primary navigation">
-          <button onClick={() => navigate('home')} className={`dock-item ${screen === 'home' ? 'active' : ''}`}>
-            <IconHome />
+        <nav className="m3-bottom-nav" aria-label="Primary navigation">
+          <button onClick={() => navigate('home')} className={`m3-nav-item ${screen === 'home' ? 'active' : ''}`}>
+            <span className="m3-nav-pill"><IconHome size={20} filled={screen === 'home'} /></span>
             <span>{lang === 'hi' ? 'होम' : 'Home'}</span>
           </button>
-          <button onClick={() => navigate('community')} className={`dock-item ${screen === 'community' ? 'active' : ''}`}>
-            <IconCommunity />
-            <span>{lang === 'hi' ? 'समुदाय' : 'Feed'}</span>
+          <button onClick={() => navigate('community')} className={`m3-nav-item ${screen === 'community' ? 'active' : ''}`}>
+            <span className="m3-nav-pill"><IconCommunity size={20} /></span>
+            <span>{lang === 'hi' ? 'समुदाय' : 'Community'}</span>
           </button>
-          <button onClick={() => openScanner('disease')} className="dock-fab spring-btn" aria-label="Scan plant">
-            <IconCamera size={27} />
+          <button onClick={() => openScanner('disease')} className={`m3-nav-item ${screen === 'scanner' ? 'active' : ''}`}>
+            <span className="m3-nav-pill"><IconScanFrame size={20} /></span>
+            <span>{lang === 'hi' ? 'स्कैन' : 'Scan'}</span>
           </button>
-          <button onClick={() => navigate('bazaar')} className={`dock-item ${screen === 'bazaar' ? 'active' : ''}`}>
-            <IconShop />
-            <span>{lang === 'hi' ? 'बाज़ार' : 'Shop'}</span>
+          <button onClick={() => navigate('bazaar', { tab: 'mandi' })} className={`m3-nav-item ${screen === 'bazaar' || screen === 'mandi' ? 'active' : ''}`}>
+            <span className="m3-nav-pill"><IconShop size={20} filled={screen === 'bazaar' || screen === 'mandi'} /></span>
+            <span>{lang === 'hi' ? 'बाज़ार' : 'Bazaar'}</span>
           </button>
-          <button onClick={() => navigate('reports')} className={`dock-item ${screen === 'reports' ? 'active' : ''}`}>
-            <IconReports />
+          <button onClick={() => navigate('reports')} className={`m3-nav-item ${screen === 'reports' ? 'active' : ''}`}>
+            <span className="m3-nav-pill"><IconReports size={20} /></span>
             <span>{lang === 'hi' ? 'रिपोर्ट' : 'Reports'}</span>
           </button>
         </nav>
       )}
 
-      {/* Hidden Gallery Upload Picker from Home */}
       <input ref={homeUploadRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleHomeUpload} />
-
       {toast && <div className="toast">{toast}</div>}
     </div>
   );

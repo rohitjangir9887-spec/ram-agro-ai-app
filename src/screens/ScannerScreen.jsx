@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { IconBack, IconCamera, IconGallery } from '../components/Icons';
+import { IconBack, IconCamera, IconGallery, IconInfo } from '../components/Icons';
 import { scanPlantApi } from '../services/api';
 import { db } from '../db/offlineDb';
 
@@ -148,7 +148,20 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
         {/* Problem mode pills */}
         <div className="chip-row">
           {MODES.map((m) => (
-            <button key={m.id} onClick={() => setMode(m.id)} className={`chip ${mode === m.id ? 'active' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 12px', background: mode === m.id ? '#16924A' : 'rgba(255,255,255,0.9)' }}>
+            <button
+              key={m.id}
+              onClick={() => setMode(m.id)}
+              className={`chip ${mode === m.id ? 'active' : ''}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '6px 12px',
+                background: mode === m.id ? '#137333' : 'rgba(255,255,255,0.92)',
+                color: mode === m.id ? '#FFFFFF' : '#1F2937',
+                borderColor: mode === m.id ? '#137333' : 'transparent',
+              }}
+            >
               <span style={{ width: 8, height: 8, borderRadius: 99, background: m.dot }} />
               {lang === 'hi' ? m.hi : m.en}
             </button>
@@ -193,23 +206,19 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
               : lang === 'hi' ? `फ़सल: ${selectedCrop} · साफ़ रोशनी में पत्ती रखें` : `Crop: ${selectedCrop} · Keep leaf inside frame`}
           </div>
         </div>
-        <div style={{ background: '#fff', borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: '18px 28px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 -10px 30px rgba(0,0,0,0.18)' }}>
-          <button onClick={() => fileRef.current?.click()} className="spring-btn" style={{ background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 52, height: 52, borderRadius: 18, background: '#ECFDF3', color: '#16A34A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <IconGallery size={24} />
-            </span>
-            <span style={{ fontSize: 11.5, fontWeight: 800, color: '#14532D' }}>{lang === 'hi' ? 'गैलरी' : 'Upload'}</span>
+        <div style={{ background: '#FFFFFF', borderTop: '1px solid #E5E7EB', padding: '18px 34px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <button onClick={() => fileRef.current?.click()} className="flat-btn" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, color: '#374151' }}>
+            <IconGallery size={23} />
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{lang === 'hi' ? 'गैलरी' : 'Gallery'}</span>
           </button>
 
-          <button onClick={() => handleScan()} disabled={scanning} className="spring-btn" style={{ width: 74, height: 74, borderRadius: 99, padding: 6, background: 'linear-gradient(135deg,#22C55E,#15803D)', boxShadow: '0 10px 24px rgba(22,146,74,0.45)' }} aria-label="Capture photo">
-            <div style={{ width: '100%', height: '100%', borderRadius: 99, border: '3.5px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-              <IconCamera size={27} />
-            </div>
+          <button onClick={() => handleScan()} disabled={scanning} className="flat-btn" style={{ width: 68, height: 68, borderRadius: 99, padding: 4, border: '2.5px solid #137333', background: '#FFFFFF' }} aria-label="Capture photo">
+            <div style={{ width: '100%', height: '100%', borderRadius: 99, background: '#137333' }} />
           </button>
 
-          <button onClick={() => onShowToast(lang === 'hi' ? 'गेहूँ को चाय जैसी गलत पहचान से रोकने के लिए ऊपर सही फसल चुनें।' : 'Pick exact crop above to avoid mismatch.')} className="spring-btn" style={{ background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 52, height: 52, borderRadius: 18, background: '#FFFBEB', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>💡</span>
-            <span style={{ fontSize: 11.5, fontWeight: 800, color: '#92400E' }}>{lang === 'hi' ? 'सुरक्षा' : 'Tips'}</span>
+          <button onClick={() => onShowToast(lang === 'hi' ? 'सही फ़सल चुनकर पत्ती साफ़ रोशनी में रखें।' : 'Pick exact crop and keep leaf in daylight.')} className="flat-btn" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, color: '#374151' }}>
+            <IconInfo size={23} />
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{lang === 'hi' ? 'टिप्स' : 'Tips'}</span>
           </button>
         </div>
       </div>
