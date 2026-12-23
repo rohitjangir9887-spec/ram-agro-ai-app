@@ -1,0 +1,17 @@
+{
+  "name": "ram-agro-ai-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ram Agro AI 100% Free Backend (MongoDB Atlas M0 + NVIDIA NIM + data.gov.in Mandi API)",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongoose": "^8.9.5"
+  }
+}
