@@ -8,7 +8,7 @@ import {
   Square,
   WifiOff,
   Home,
-  Users,
+  User,
   ScanLine,
   Store,
   FileText,
@@ -186,10 +186,10 @@ export function BottomNavigation({ screen, lang, onNavigate, onScan }) {
   const isBazaar = screen === 'bazaar' || screen === 'mandi' || screen === 'dealers';
   const items = [
     { id: 'home', hi: 'होम', en: 'Home', Icon: Home, active: screen === 'home', go: () => onNavigate('home') },
-    { id: 'community', hi: 'समुदाय', en: 'Community', Icon: Users, active: screen === 'community', go: () => onNavigate('community') },
+    { id: 'reports', hi: 'रिपोर्ट', en: 'Reports', Icon: FileText, active: screen === 'reports' || screen === 'report', go: () => onNavigate('reports') },
     { id: 'scan', hi: 'स्कैन', en: 'Scan', Icon: ScanLine, isScan: true, active: screen === 'scanner', go: onScan },
     { id: 'bazaar', hi: 'बाज़ार', en: 'Bazaar', Icon: Store, active: isBazaar, go: () => onNavigate('bazaar', { tab: 'mandi' }) },
-    { id: 'reports', hi: 'रिपोर्ट', en: 'Reports', Icon: FileText, active: screen === 'reports', go: () => onNavigate('reports') },
+    { id: 'profile', hi: 'प्रोफाइल', en: 'Profile', Icon: User, active: screen === 'profile', go: () => onNavigate('profile') },
   ];
   return (
     <nav className="ra-bottom-nav" aria-label="Main navigation">

@@ -22,7 +22,7 @@ import {
   Mic,
   Send,
   BookOpen,
-  Users,
+  FileText,
   ClipboardList,
   Lightbulb,
 } from 'lucide-react';
@@ -534,18 +534,18 @@ export default function HomeScreen({
         </div>
       </section>
 
-      {/* SECTION 10 — COMMUNITY, NEWS & LEARNING PREVIEWS */}
+      {/* SECTION 10 — REPORTS, SCHEMES & LEARNING PREVIEWS */}
       <section className="stack-xs">
         <SectionHeader
-          title={t('समुदाय व खेती ज्ञान', 'Community & Learning')}
+          title={t('योजनाएँ व खेती ज्ञान', 'Schemes & Learning')}
           actionLabel={t('सभी लेख', 'Articles')}
           onAction={() => onNavigate('articles')}
         />
         <div className="grid-2">
-          <button onClick={() => onNavigate('community')} className="btn-reset ra-card stack-xs" style={{ textAlign: 'left' }}>
-            <Users size={18} color="var(--primary)" />
-            <div className="ra-card-title">{t('किसान समुदाय', 'Community')}</div>
-            <div className="ra-meta">{t('सवाल व अनुभव साझा करें', 'Local farmer Q&A')}</div>
+          <button onClick={() => onNavigate('reports')} className="btn-reset ra-card stack-xs" style={{ textAlign: 'left' }}>
+            <FileText size={18} color="var(--primary)" />
+            <div className="ra-card-title">{t('मेरी रिपोर्ट', 'My Reports')}</div>
+            <div className="ra-meta">{t('स्कैन, टोकन व गणना', 'Scans, tokens & calcs')}</div>
           </button>
           <button onClick={() => onNavigate('schemes')} className="btn-reset ra-card stack-xs" style={{ textAlign: 'left' }}>
             <Landmark size={18} color="var(--primary)" />
