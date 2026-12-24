@@ -32,7 +32,7 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
   if (!report) return null;
 
   const rx = tab === 'chemical' ? report.chemical : report.organic;
-  const sev = SEV[report.severity] || SEV.moderate;
+  const sev = SEV[report.severity] || {hi:"अनिश्चित",en:"Uncertain",tone:"warning"};
 
   const toggleAudio = () => {
     if (speaking) { stopSpeaking(); setSpeaking(false); return; }
@@ -77,7 +77,7 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
           <div>
             <div className="ra-meta">{report.crop}{report.affectedPart ? ` · ${report.affectedPart}` : ''}</div>
             <h2 style={{ fontSize: 18.5, fontWeight: 700, marginTop: 2 }}>{report.diseaseName}</h2>
-            <p className="ra-card-sub" style={{ marginTop: 3 }}>{report.subtitle}</p>
+            <p className="ra-card-sub" style={{ marginTop: 3 }}>{report.subtitle}</p>{report.scientificName&&<p className="ra-meta">{report.scientificName}</p>}{report.imageQuality==='poor'&&<p className="ra-meta">{t('साफ फोटो दोबारा लें','Retake a clear photo')}</p>}
           </div>
           <AudioControls speaking={speaking} onToggle={toggleAudio} labelListen={t('सुनें', 'Listen')} labelStop={t('रोकें', 'Stop')} />
         </div>

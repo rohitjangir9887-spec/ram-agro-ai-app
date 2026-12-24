@@ -13,7 +13,7 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
   const [unit, setUnit] = useState(prefill?.unit || 'बीघा');
   const [fertilizer, setFertilizer] = useState('यूरिया (45 kg बोरी)');
   const [bags, setBags] = useState(prefill?.bags || 2);
-  const [dealerId, setDealerId] = useState(OFFLINE_DEALERS[0].id);
+  const [dealerId, setDealerId] = useState(OFFLINE_DEALERS[0]?.id||'');
   const [token, setToken] = useState(null);
   const [qrUrl, setQrUrl] = useState('');
   const [history, setHistory] = useState([]);
@@ -32,6 +32,7 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
   const dealer = OFFLINE_DEALERS.find((d) => d.id === dealerId) || OFFLINE_DEALERS[0];
 
   const generate = async () => {
+    if(!dealer){onShowToast(t('सत्यापित डीलर उपलब्ध नहीं','No verified dealer available'));return;}
     const entry = {
       tokenCode: `LOCAL-${Math.floor(100000 + Math.random() * 899999)}`,
       farmerName,
@@ -40,8 +41,8 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
       unit,
       fertilizerName: fertilizer,
       bags: Number(bags),
-      dealerName: dealer.name,
-      dealerAddress: dealer.address,
+      dealerName: dealer?.name||'—',
+      dealerAddress: dealer?.address||'—',
       status: 'स्थानीय टोकन',
       createdAt: new Date().toISOString(),
     };
@@ -113,7 +114,7 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
       {step === 3 && (
         <section className="ra-card stack-sm">
           <div className="ra-card-title">{t('चरण 3: नज़दीकी डीलर चुनें', 'Step 3: Select Dealer')}</div>
-          {OFFLINE_DEALERS.map((d) => (
+          {!OFFLINE_DEALERS.length&&<p className="ra-meta">{t('सत्यापित विक्रेता उपलब्ध नहीं','Verified dealers unavailable')}</p>}{OFFLINE_DEALERS.map((d) => (
             <button
               key={d.id}
               onClick={() => setDealerId(d.id)}
@@ -138,7 +139,7 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
             <div><strong>{t('किसान', 'Farmer')}:</strong> {farmerName}</div>
             <div><strong>{t('फ़सल', 'Crop')}:</strong> {crop} ({landArea} {unit})</div>
             <div><strong>{t('खाद', 'Fertilizer')}:</strong> {fertilizer} × {bags}</div>
-            <div><strong>{t('डीलर', 'Dealer')}:</strong> {dealer.name}</div>
+            <div><strong>{t('डीलर', 'Dealer')}:</strong> {dealer?.name||'—'}</div>
           </div>
           <div className="grid-2">
             <PrimaryButton variant="outline" onClick={() => setStep(3)}>{t('बदलें', 'Edit')}</PrimaryButton>

@@ -8,18 +8,18 @@
   color-scheme: light;
 
   /* Core Surfaces */
-  --bg: #FFFFFF;
+  --bg: #F7F9F7;
   --surface: #FFFFFF;
   --surface-2: #F6F8F7;
   --cream: #F6F8F7;
 
   /* Typography */
-  --text: #171717;
+  --text: #17211B;
   --text-2: #4B5563;
   --text-muted: #6B7280;
 
   /* Primary Emerald Greens */
-  --primary: #00875A;
+  --primary: #176B45;
   --primary-dark: #064E3B;
   --active-green: #00875A;
   --green-tint: #E9F8F0;
@@ -81,7 +81,7 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0D1411;
+  --bg: #101713;
   --surface: #141E19;
   --surface-2: #1B2721;
   --cream: #17211C;

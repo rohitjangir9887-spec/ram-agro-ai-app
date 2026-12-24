@@ -9,6 +9,7 @@ import {
   WifiOff,
   Home,
   User,
+  MapPin,
   ScanLine,
   Store,
   FileText,
@@ -186,7 +187,7 @@ export function BottomNavigation({ screen, lang, onNavigate, onScan }) {
   const isBazaar = screen === 'bazaar' || screen === 'mandi' || screen === 'dealers';
   const items = [
     { id: 'home', hi: 'होम', en: 'Home', Icon: Home, active: screen === 'home', go: () => onNavigate('home') },
-    { id: 'reports', hi: 'रिपोर्ट', en: 'Reports', Icon: FileText, active: screen === 'reports' || screen === 'report', go: () => onNavigate('reports') },
+    { id: 'gps', hi: 'GPS', en: 'GPS', Icon: MapPin, active: screen === 'map' || screen === 'farms', go: () => onNavigate('map') },
     { id: 'scan', hi: 'स्कैन', en: 'Scan', Icon: ScanLine, isScan: true, active: screen === 'scanner', go: onScan },
     { id: 'bazaar', hi: 'बाज़ार', en: 'Bazaar', Icon: Store, active: isBazaar, go: () => onNavigate('bazaar', { tab: 'mandi' }) },
     { id: 'profile', hi: 'प्रोफाइल', en: 'Profile', Icon: User, active: screen === 'profile', go: () => onNavigate('profile') },
