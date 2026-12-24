@@ -8,6 +8,9 @@ import {
   AlertTriangle,
   FlaskConical,
   Leaf,
+  Droplets,
+  Clock,
+  Calendar,
 } from 'lucide-react';
 import { AppHeader, AudioControls, PrimaryButton, StatusBadge } from '../components/ui/UiKit';
 import { NaturalLeafSvg } from '../components/AgriIcons';
@@ -99,20 +102,46 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
 
       {rx && (
         <section className={`ra-card ${tab === 'organic' ? 'mint' : ''} stack-sm`}>
-          <div>
-            <div className="ra-meta">{rx.type}</div>
-            <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 2 }}>{rx.name}</div>
+          <div className="row" style={{ gap: 10 }}>
+            <div
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 99,
+                background: tab === 'organic' ? 'var(--surface)' : 'var(--sky-card)',
+                color: tab === 'organic' ? 'var(--primary)' : 'var(--info)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {tab === 'organic' ? <Leaf size={18} /> : <FlaskConical size={18} />}
+            </div>
+            <div>
+              <div className="ra-meta">{rx.type}</div>
+              <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 1 }}>{rx.name}</div>
+            </div>
           </div>
           <div className="grid-3" style={{ textAlign: 'center' }}>
-            <div className="ra-card" style={{ padding: 9 }}>
+            <div className="ra-card" style={{ padding: 10, borderRadius: 14 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 99, background: 'var(--green-tint)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 5px' }}>
+                <Droplets size={14} />
+              </div>
               <div className="tabular" style={{ fontSize: 13.5, fontWeight: 700 }}>{rx.amount || '—'}</div>
               <div className="ra-meta" style={{ fontSize: 11 }}>{rx.perUnit || ''}</div>
             </div>
-            <div className="ra-card" style={{ padding: 9 }}>
+            <div className="ra-card" style={{ padding: 10, borderRadius: 14 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 99, background: 'var(--sky-card)', color: 'var(--info)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 5px' }}>
+                <Clock size={14} />
+              </div>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{rx.timing || '—'}</div>
               <div className="ra-meta" style={{ fontSize: 11 }}>{t('समय', 'Timing')}</div>
             </div>
-            <div className="ra-card" style={{ padding: 9 }}>
+            <div className="ra-card" style={{ padding: 10, borderRadius: 14 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 99, background: 'var(--yellow-card)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 5px' }}>
+                <Calendar size={14} />
+              </div>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{rx.repeat || '—'}</div>
               <div className="ra-meta" style={{ fontSize: 11 }}>{t('अंतराल', 'Interval')}</div>
             </div>

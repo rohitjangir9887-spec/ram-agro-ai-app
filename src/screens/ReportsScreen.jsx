@@ -1,7 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { Trash2, Share2, FileText, MapPin, Calculator, QrCode } from 'lucide-react';
+import {
+  Trash2,
+  Share2,
+  FileText,
+  MapPin,
+  Calculator,
+  QrCode,
+  ScanLine,
+  ShieldAlert,
+  CheckCircle2,
+  Sparkles,
+  ChevronRight,
+} from 'lucide-react';
 import { AppHeader, SearchBar, StatusBadge, ConfirmDialog, EmptyState } from '../components/ui/UiKit';
+import { NaturalLeafSvg, WheatIcon } from '../components/AgriIcons';
 import { db } from '../db/offlineDb';
+
+const SEV_META = {
+  low: { hi: 'हल्का', en: 'Low', tone: 'info' },
+  moderate: { hi: 'मध्यम', en: 'Mod', tone: 'warning' },
+  high: { hi: 'गंभीर', en: 'High', tone: 'error' },
+  treated: { hi: 'ठीक', en: 'Treated', tone: 'success' },
+};
 
 export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteReport, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
@@ -32,23 +52,92 @@ export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteRep
     onShowToast?.(t('रिपोर्ट हटाई गई', 'Report deleted'));
   };
 
+  const tabItems = [
+    { id: 'reports', hi: 'रिपोर्ट', en: 'Scans', Icon: ScanLine, count: (reports || []).length },
+    { id: 'farms', hi: 'Plot QR', en: 'Plot QR', Icon: MapPin, count: plots.length },
+    { id: 'calcs', hi: 'गणना', en: 'Calcs', Icon: Calculator, count: calcs.length },
+    { id: 'tokens', hi: 'टोकन', en: 'Tokens', Icon: QrCode, count: tokens.length },
+  ];
+
   return (
     <div className="stack-sm screen-in">
-      <AppHeader title={t('सेव रिपोर्ट व इतिहास', 'Reports & History')} right={<StatusBadge tone="success">{t('ऑफ़लाइन', 'Offline')}</StatusBadge>} />
+      <AppHeader
+        title={t('सेव रिपोर्ट व इतिहास', 'Reports & History')}
+        right={
+          <StatusBadge tone="success">
+            <span className="row" style={{ gap: 4 }}>
+              <CheckCircle2 size={12} /> {t('ऑफ़लाइन', 'Offline')}
+            </span>
+          </StatusBadge>
+        }
+      />
 
-      <div className="ra-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'reports'} className={`ra-tab ${tab === 'reports' ? 'active' : ''}`} onClick={() => setTab('reports')}>{t('रिपोर्ट', 'Scans')}</button>
-        <button role="tab" aria-selected={tab === 'farms'} className={`ra-tab ${tab === 'farms' ? 'active' : ''}`} onClick={() => setTab('farms')}>Plot QR</button>
-        <button role="tab" aria-selected={tab === 'calcs'} className={`ra-tab ${tab === 'calcs' ? 'active' : ''}`} onClick={() => setTab('calcs')}>{t('गणना', 'Calcs')}</button>
-        <button role="tab" aria-selected={tab === 'tokens'} className={`ra-tab ${tab === 'tokens' ? 'active' : ''}`} onClick={() => setTab('tokens')}>{t('टोकन', 'Tokens')}</button>
+      {/* Rounded Pill Tab Bar with Icons */}
+      <div
+        role="tablist"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+          gap: 6,
+          background: 'var(--surface-2)',
+          padding: 4,
+          borderRadius: 999,
+          border: '1px solid var(--divider)',
+        }}
+      >
+        {tabItems.map(({ id, hi, en, Icon }) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(id)}
+              className="btn-reset"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 4,
+                padding: '8px 6px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: active ? 700 : 500,
+                background: active ? 'var(--primary)' : 'transparent',
+                color: active ? '#FFFFFF' : 'var(--text-2)',
+                boxShadow: active ? '0 2px 6px rgba(0, 135, 90, 0.25)' : 'none',
+                minWidth: 0,
+              }}
+            >
+              <Icon size={14} style={{ flexShrink: 0 }} />
+              <span className="truncate">{t(hi, en)}</span>
+            </button>
+          );
+        })}
       </div>
 
       {tab === 'reports' && (
         <div className="stack-sm">
           <SearchBar value={q} onChange={setQ} placeholder={t('फ़सल या समस्या खोजें...', 'Search crop or issue...')} />
-          <div className="ra-chips">
-            {[['all', 'सभी', 'All'], ['low', 'हल्का', 'Low'], ['moderate', 'मध्यम', 'Mod'], ['high', 'गंभीर', 'High'], ['treated', 'ठीक', 'Treated']].map(([k, hi, en]) => (
-              <button key={k} onClick={() => setSev(k)} className={`btn-reset ra-chip ${sev === k ? 'active' : ''}`}>{t(hi, en)}</button>
+
+          {/* Rounded Filter Pills with Icons */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {[
+              { k: 'all', hi: 'सभी', en: 'All', Icon: FileText },
+              { k: 'low', hi: 'हल्का', en: 'Low', Icon: Sparkles },
+              { k: 'moderate', hi: 'मध्यम', en: 'Mod', Icon: ShieldAlert },
+              { k: 'high', hi: 'गंभीर', en: 'High', Icon: ShieldAlert },
+              { k: 'treated', hi: 'ठीक', en: 'Treated', Icon: CheckCircle2 },
+            ].map(({ k, hi, en, Icon }) => (
+              <button
+                key={k}
+                onClick={() => setSev(k)}
+                className={`btn-reset ra-chip ${sev === k ? 'active' : ''}`}
+                style={{ borderRadius: 999, padding: '6px 10px', fontSize: 12 }}
+              >
+                <Icon size={13} />
+                <span>{t(hi, en)}</span>
+              </button>
             ))}
           </div>
 
@@ -56,21 +145,95 @@ export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteRep
             <EmptyState icon={<FileText size={24} />} title={t('कोई रिपोर्ट नहीं मिली', 'No reports found')} />
           ) : (
             <div className="stack-xs">
-              {filtered.map((r) => (
-                <div key={r.id} className="ra-card row" style={{ gap: 10, padding: 12 }}>
-                  <button onClick={() => onOpenReport(r)} className="btn-reset row" style={{ flex: 1, minWidth: 0, textAlign: 'left', gap: 10 }}>
-                    <div style={{ width: 46, height: 46, borderRadius: 12, overflow: 'hidden', background: 'var(--sage-card)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      {r.imageUrl ? <img src={r.imageUrl} alt={r.diseaseName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <FileText size={20} />}
+              {filtered.map((r) => {
+                const sevInfo = SEV_META[r.severity] || SEV_META.moderate;
+                return (
+                  <div
+                    key={r.id}
+                    className="ra-card row"
+                    style={{ gap: 10, padding: 12, borderRadius: 16 }}
+                  >
+                    <button
+                      onClick={() => onOpenReport(r)}
+                      className="btn-reset row"
+                      style={{ flex: 1, minWidth: 0, textAlign: 'left', gap: 10 }}
+                    >
+                      <div
+                        style={{
+                          width: 52,
+                          height: 52,
+                          borderRadius: 14,
+                          overflow: 'hidden',
+                          background: 'var(--green-tint)',
+                          color: 'var(--primary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          border: '1px solid var(--divider)',
+                        }}
+                      >
+                        {r.imageUrl ? (
+                          <img src={r.imageUrl} alt={r.diseaseName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          <NaturalLeafSvg />
+                        )}
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 14, fontWeight: 600 }} className="truncate">
+                          {r.diseaseName}
+                        </div>
+                        <div className="ra-meta truncate" style={{ marginTop: 1 }}>
+                          {r.crop} · {r.location}
+                        </div>
+                        <div className="row" style={{ gap: 6, marginTop: 4 }}>
+                          <StatusBadge tone={sevInfo.tone}>{t(sevInfo.hi, sevInfo.en)}</StatusBadge>
+                          <span className="ra-meta" style={{ fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                            {t('देखें', 'View')} <ChevronRight size={12} />
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+                      <button
+                        onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${r.crop}: ${r.diseaseName}`)}`, '_blank')}
+                        className="btn-reset"
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: 99,
+                          background: 'var(--surface-2)',
+                          color: 'var(--primary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                        aria-label="Share"
+                      >
+                        <Share2 size={15} />
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(r.id)}
+                        className="btn-reset"
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: 99,
+                          background: 'var(--error-bg)',
+                          color: 'var(--error)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                        aria-label="Delete"
+                      >
+                        <Trash2 size={15} />
+                      </button>
                     </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600 }} className="truncate">{r.diseaseName}</div>
-                      <div className="ra-meta">{r.crop} · {r.location}</div>
-                    </div>
-                  </button>
-                  <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${r.crop}: ${r.diseaseName}`)}`, '_blank')} className="btn-reset ra-icon-btn" style={{ minWidth: 32, minHeight: 32 }} aria-label="Share"><Share2 size={15} /></button>
-                  <button onClick={() => setDeleteTarget(r.id)} className="btn-reset ra-icon-btn" style={{ minWidth: 32, minHeight: 32, color: 'var(--error)' }} aria-label="Delete"><Trash2 size={15} /></button>
-                </div>
-              ))}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -82,8 +245,16 @@ export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteRep
         ) : (
           <div className="stack-xs">
             {plots.map((p) => (
-              <div key={p.id} className="ra-card row-between">
-                <div><div className="ra-card-title">{p.plotCode}</div><div className="ra-meta tabular">{p.areaBigha} बीघा · {p.areaAcre} एकड़</div></div>
+              <div key={p.id} className="ra-card row-between" style={{ borderRadius: 16 }}>
+                <div className="row" style={{ gap: 10 }}>
+                  <div style={{ width: 42, height: 42, borderRadius: 99, background: 'var(--green-tint)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <MapPin size={19} />
+                  </div>
+                  <div>
+                    <div className="ra-card-title">{p.plotCode}</div>
+                    <div className="ra-meta tabular">{p.areaBigha} बीघा · {p.areaAcre} एकड़</div>
+                  </div>
+                </div>
                 <StatusBadge tone="success">Offline QR</StatusBadge>
               </div>
             ))}
@@ -97,9 +268,17 @@ export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteRep
         ) : (
           <div className="stack-xs">
             {calcs.map((c) => (
-              <div key={c.id} className="ra-card row-between">
-                <div><div className="ra-card-title">{c.crop} ({c.area} {c.unitLabel})</div><div className="ra-meta tabular">Urea {c.ureaKg}kg · DAP {c.dapKg}kg · MOP {c.mopKg}kg</div></div>
-                <StatusBadge tone="neutral">NPK</StatusBadge>
+              <div key={c.id} className="ra-card row-between" style={{ borderRadius: 16 }}>
+                <div className="row" style={{ gap: 10 }}>
+                  <div style={{ width: 42, height: 42, borderRadius: 99, background: 'var(--sky-card)', color: 'var(--info)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <WheatIcon size={19} />
+                  </div>
+                  <div>
+                    <div className="ra-card-title">{c.crop} ({c.area} {c.unitLabel})</div>
+                    <div className="ra-meta tabular">Urea {c.ureaKg}kg · DAP {c.dapKg}kg · MOP {c.mopKg}kg</div>
+                  </div>
+                </div>
+                <StatusBadge tone="info">NPK</StatusBadge>
               </div>
             ))}
           </div>
@@ -112,8 +291,16 @@ export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteRep
         ) : (
           <div className="stack-xs">
             {tokens.map((tk) => (
-              <div key={tk.id} className="ra-card row-between">
-                <div><div className="ra-card-title tabular">{tk.tokenCode}</div><div className="ra-meta">{tk.fertilizerName} × {tk.bags}</div></div>
+              <div key={tk.id} className="ra-card row-between" style={{ borderRadius: 16 }}>
+                <div className="row" style={{ gap: 10 }}>
+                  <div style={{ width: 42, height: 42, borderRadius: 99, background: 'var(--yellow-card)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <QrCode size={19} />
+                  </div>
+                  <div>
+                    <div className="ra-card-title tabular">{tk.tokenCode}</div>
+                    <div className="ra-meta">{tk.fertilizerName} × {tk.bags}</div>
+                  </div>
+                </div>
                 <StatusBadge tone="warning">{t('स्थानीय', 'Local')}</StatusBadge>
               </div>
             ))}
