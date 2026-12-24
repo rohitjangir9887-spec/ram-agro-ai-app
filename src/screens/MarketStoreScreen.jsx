@@ -22,7 +22,6 @@ export default function MarketStoreScreen({
   onAddToCart,
   onDecCart,
   onOpenProfile,
-  onRefreshMandi,
 }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
   const [tab, setTab] = useState(initialTab);
@@ -108,7 +107,7 @@ export default function MarketStoreScreen({
         <div className="stack-sm">
           <div className="row-between">
             <StatusBadge tone={mandiSource === 'data.gov.in' ? 'success' : 'warning'}>
-              {mandiSource === 'data.gov.in' ? t('लाइव AGMARKNET', 'Live AGMARKNET') : t('भाव उपलब्ध नहीं', 'Unavailable')}
+              {mandiSource === 'data.gov.in' ? t('लाइव AGMARKNET', 'Live AGMARKNET') : t('संदर्भ कैश भाव', 'Cached Reference')}
             </StatusBadge>
             <button onClick={() => setSortAsc((s) => (s === null ? false : s === false ? true : null))} className="btn-reset ra-section-link" style={{ fontSize: 12 }}>
               <ArrowUpDown size={14} /> {sortAsc === false ? t('उच्च→निम्न', 'High→Low') : sortAsc === true ? t('निम्न→उच्च', 'Low→High') : t('क्रम', 'Sort')}
@@ -156,7 +155,7 @@ export default function MarketStoreScreen({
           })()}
 
           {filteredMandi.length === 0 ? (
-            <div className="ra-card stack"><EmptyState title={t('कोई भाव नहीं मिला', 'No matching mandi rates')}/><button className="ra-btn primary" onClick={onRefreshMandi}>{t('ताज़ा भाव प्राप्त करें','Refresh live rates')}</button><a href="https://agmarknet.gov.in/" target="_blank" rel="noreferrer">AGMARKNET <ExternalLink size={14}/></a></div>
+            <EmptyState title={t('कोई भाव नहीं मिला', 'No matching mandi rates')} />
           ) : (
             <div className="ra-card" style={{ padding: '2px 14px' }}>
               {filteredMandi.map((m) => {
@@ -184,7 +183,7 @@ export default function MarketStoreScreen({
                         <span className="ra-meta">/{m.unit || 'Q'}</span>
                       </div>
                       <span className={`ra-badge ${tone}`} style={{ minWidth: 58, justifyContent: 'center' }}>
-                        {m.change==null?'—':sign+Math.abs(m.change).toFixed(2)+'%'}
+                        {sign}{Math.abs(m.change || 0).toFixed(2)}%
                       </span>
                     </div>
                   </div>

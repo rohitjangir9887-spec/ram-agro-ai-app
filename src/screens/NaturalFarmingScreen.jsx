@@ -17,12 +17,11 @@ export default function NaturalFarmingScreen({ lang, onBack }) {
   const [cat, setCat] = useState('all');
   const [q, setQ] = useState('');
   const [area, setArea] = useState('1');
-  const [unit, setUnit] = useState('acre');
+  const [unit, setUnit] = useState('bigha');
   const [selected, setSelected] = useState(null);
-  const [verifiedDose,setVerifiedDose]=useState('');
 
-  const acreFactor = unit === 'hectare' ? 2.47105 : 1;
-  const effectiveAcres = Number(area) * acreFactor;
+  const acreFactor = unit === 'acre' ? 1 : unit === 'hectare' ? 2.471 : 0.625;
+  const effectiveAcres = Math.max(0.1, Number(area || 1)) * acreFactor;
 
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -34,8 +33,8 @@ export default function NaturalFarmingScreen({ lang, onBack }) {
   }, [cat, q]);
 
   const calcQty = (item) => {
-    const qty=Number(verifiedDose)*effectiveAcres;
-    return verifiedDose && Number(verifiedDose)>0 && Number.isFinite(qty) && effectiveAcres>0 ? qty.toFixed(2) : '—';
+    const qty = item.dosePerAcre * effectiveAcres;
+    return `${qty >= 10 ? Math.round(qty) : qty.toFixed(1)} ${item.unit}`;
   };
 
   return (
@@ -43,7 +42,7 @@ export default function NaturalFarmingScreen({ lang, onBack }) {
       <AppHeader
         title={t('प्राकृतिक खेती (18 उत्पाद)', 'Natural Farming (18)')}
         onBack={onBack}
-        right={<StatusBadge tone="info">{t("स्रोत देखें","References")}</StatusBadge>}
+        right={<StatusBadge tone="success">NFSM / ICAR</StatusBadge>}
       />
 
       {/* Dosage Calculator Bar */}
@@ -67,7 +66,7 @@ export default function NaturalFarmingScreen({ lang, onBack }) {
           <div>
             <label className="ra-label">{t('इकाई', 'Unit')}</label>
             <select className="ra-select" value={unit} onChange={(e) => setUnit(e.target.value)}>
-
+              <option value="bigha">{t('बीघा (राज.)', 'Bigha')}</option>
               <option value="acre">{t('एकड़', 'Acre')}</option>
               <option value="hectare">{t('हेक्टेयर', 'Hectare')}</option>
             </select>
@@ -90,7 +89,7 @@ export default function NaturalFarmingScreen({ lang, onBack }) {
         {list.map((item, idx) => (
           <button
             key={item.id}
-            onClick={() => {setSelected(item);setVerifiedDose('')}}
+            onClick={() => setSelected(item)}
             className="btn-reset ra-card row-between"
             style={{ textAlign: 'left', gap: 10 }}
           >
@@ -120,7 +119,7 @@ export default function NaturalFarmingScreen({ lang, onBack }) {
                   {lang === 'en' ? item.purposeEn : item.purpose}
                 </div>
                 <div className="ra-meta" style={{ color: 'var(--primary)', fontWeight: 600, marginTop: 2 }}>
-                  {t('विधि व सरकारी स्रोत देखें','View guide and official references')}
+                  {t('आवश्यक मात्रा:', 'Est. Need:')} {calcQty(item)} · {t('तैयारी:', 'Prep:')} {item.prepDays}
                 </div>
               </div>
             </div>
@@ -142,10 +141,11 @@ export default function NaturalFarmingScreen({ lang, onBack }) {
                 <span className="ra-meta">{t('आपके खेत की मात्रा', 'For Your Field')}</span>
                 <strong style={{ fontSize: 16, color: 'var(--primary)' }} className="tabular">{calcQty(selected)}</strong>
               </div>
-              <label className="ra-label">{t('स्रोत से सत्यापित प्रति एकड़ मात्रा स्वयं भरें','Enter source-verified rate per acre')}</label><input type="number" min="0" step="any" className="ra-input" value={verifiedDose} onChange={e=>setVerifiedDose(e.target.value)} placeholder="0"/><small>{t('परिणाम उसी इकाई में है जो आपने भरी। बीज उपचार और ट्रैप के लिए प्रति एकड़ गणना उपयुक्त नहीं हो सकती।','Result uses your entered unit; seed treatments and traps may use different calculation bases.')}</small>
+              <div className="ra-meta">{t('टंकी / प्रयोग:', 'Usage:')} {selected.tankDose}</div>
+              <div className="ra-meta">{t('तैयारी समय:', 'Preparation Time:')} {selected.prepDays}</div>
             </div>
 
-            <details><summary>{t("सामग्री व विधि का असत्यापित प्रारूप","Unverified reference draft")}</summary><p className="ra-meta">{t("नीचे का पुराना डेटा व्यक्तिगत आधिकारिक स्रोत से सत्यापित नहीं है। प्रयोग से पहले स्थानीय KVK और सरकारी प्रशिक्षण पुस्तिका से मिलान करें।","Legacy recipe entries have not been individually verified. Confirm the formulation with an official manual and local KVK before use.")}</p><div>
+            <div>
               <div className="ra-card-title" style={{ marginBottom: 6 }}>{t('सामग्री (Ingredients)', 'Ingredients')}</div>
               <ul style={{ paddingLeft: 18, fontSize: 13, color: 'var(--text-2)', lineHeight: 1.6 }}>
                 {selected.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
@@ -164,16 +164,16 @@ export default function NaturalFarmingScreen({ lang, onBack }) {
               </div>
             </div>
 
-            </details><a className="ra-btn outline" href="https://www.manage.gov.in/nf/studymaterials/KrishiSakhis/Inputs%20used%20in%20NF/Inputs%20used%20in%20NF-%20Hindi.pdf" target="_blank" rel="noreferrer">{t("MANAGE हिंदी प्रशिक्षण पुस्तिका","MANAGE Hindi training manual")}</a><div className="grid-2" style={{ marginTop: 4 }}>
+            <div className="grid-2" style={{ marginTop: 4 }}>
               <a
-                href={selected.trainingVideo || "https://www.manage.gov.in/NaturalFarming/VideoLinks.aspx"}
+                href={selected.videoUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="btn-reset ra-btn outline compact"
                 style={{ textDecoration: 'none' }}
               >
                 <PlayCircle size={16} />
-                <span>{selected.trainingVideo?t('प्रशिक्षण वीडियो','Training video'):t('सरकारी वीडियो संग्रह','Official video library')}</span>
+                <span>{t('वीडियो गाइड', 'Video Guide')}</span>
               </a>
               <a
                 href={selected.refUrl}

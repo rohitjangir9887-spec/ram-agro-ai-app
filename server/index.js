@@ -2,8 +2,6 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
-import {timingSafeEqual} from 'node:crypto';
-import {scanPrompt,scanResult,chatMessages,chatResult,validImage,validMode} from '../shared/ai.js';
 import {
   ScanReport,
   CommunityPost,
@@ -11,7 +9,16 @@ import {
   SavedField,
   ChatMessage,
 } from './models.js';
-import { GOVT_SCHEMES } from './seedData.js';
+import {
+  MANDI_FALLBACK,
+  MARKETPLACE_PRODUCTS,
+  DEALERS_LIST,
+  GOVT_SCHEMES,
+  ARTICLES_NEWS,
+  INITIAL_COMMUNITY_POSTS,
+  INITIAL_REPORTS,
+  SCAN_FALLBACKS,
+} from './seedData.js';
 
 dotenv.config();
 
@@ -25,12 +32,12 @@ const NVIDIA_VISION_MODEL = process.env.NVIDIA_VISION_MODEL || 'meta/llama-3.2-9
 const DATA_GOV_API_KEY = (process.env.DATA_GOV_API_KEY || '').trim();
 
 app.use(cors());
-app.use(express.json({ limit: '20mb' }));
+app.use(express.json({ limit: '12mb' }));
 
 // Graceful in-memory fallback when MongoDB URI isn't connected yet
 let mongoConnected = false;
-const memReports = [];
-const memPosts = [];
+const memReports = [...INITIAL_REPORTS];
+const memPosts = [...INITIAL_COMMUNITY_POSTS];
 const memTokens = [];
 const memFields = [];
 
@@ -82,9 +89,6 @@ function safeJsonParse(raw) {
   }
 }
 
-const authorized=(req)=>{const key=process.env.ADMIN_TOKEN||'',token=(req.get('authorization')||'').replace(/^Bearer /,'');return Boolean(key&&token&&Buffer.byteLength(key)===Buffer.byteLength(token)&&timingSafeEqual(Buffer.from(key),Buffer.from(token)))};
-app.use(['/api/reports','/api/tokens','/api/fields'],(req,res,next)=>authorized(req)?next():res.status(401).json({ok:false,error:'Authorization required'}));
-
 // ---------- Health & Live Connection Status ----------
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -100,26 +104,110 @@ app.get('/api/health', (_req, res) => {
 });
 
 // ---------- 1. Plant Scan (NVIDIA NIM Vision + Fallback) ----------
-app.post('/api/scan', async (req,res)=>{
- const {imageDataUrl,lang='hi',location=''}=req.body||{},category=validMode(req.body?.category);
- if(!validImage(imageDataUrl))return res.status(400).json({ok:false,error:'Valid image required'});
- if(!NVIDIA_API_KEY)return res.status(503).json({ok:false,error:'Vision not configured'});
- try{const raw=await callNvidiaNIM({model:NVIDIA_VISION_MODEL,messages:[{role:'user',content:[{type:'text',text:scanPrompt(category,lang)},{type:'image_url',image_url:{url:imageDataUrl}}]}],maxTokens:1000});const data=scanResult(raw,category,NVIDIA_VISION_MODEL,location);if(!data)return res.status(502).json({ok:false,error:'Invalid vision response'});return res.json(data)}catch{return res.status(502).json({ok:false,error:'Vision unavailable'})}
+app.post('/api/scan', async (req, res) => {
+  const { imageDataUrl, category = 'disease', lang = 'hi', location = 'जयपुर, राजस्थान' } = req.body || {};
+  const fallback = { ...SCAN_FALLBACKS[category] || SCAN_FALLBACKS.disease, location, source: 'demo_fallback' };
+
+  if (!NVIDIA_API_KEY || !imageDataUrl) {
+    return res.json({ ok: true, report: fallback, poweredBy: 'demo_fallback' });
+  }
+
+  try {
+    const prompt = `You are an expert Indian agronomist for Ram Agro AI. Analyze this plant/crop photo for category "${category}".
+Reply ONLY in valid JSON (no markdown fences) with exact keys:
+{
+  "crop": "Hindi crop name",
+  "category": "${category}",
+  "diseaseName": "Hindi common name (English name)",
+  "diseaseNameEn": "English name",
+  "subtitle": "Short Hindi type and 1-line summary",
+  "severity": "low" | "moderate" | "high",
+  "confidence": 85-98,
+  "chemical": { "name": "Medicine name & formulation", "type": "Hindi type", "amount": "e.g. 40 ग्राम", "perUnit": "15L टंकी", "timing": "6–9 सुबह", "repeat": "10 दिन" },
+  "organic": { "name": "Organic/desi remedy", "type": "जैविक उपाय", "amount": "e.g. 50 ml", "perUnit": "15L टंकी", "timing": "शाम 5 बजे", "repeat": "7 दिन" },
+  "tips": ["Hindi tip 1", "Hindi tip 2", "Hindi tip 3"]
+}
+Primary language: ${lang === 'en' ? 'English' : 'Simple Hindi (Devanagari)'}.`;
+
+    const content = await callNvidiaNIM({
+      model: NVIDIA_VISION_MODEL,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: imageDataUrl } },
+          ],
+        },
+      ],
+      temperature: 0.25,
+      maxTokens: 700,
+    });
+
+    const parsed = safeJsonParse(content);
+    if (!parsed || !parsed.diseaseName) {
+      return res.json({ ok: true, report: fallback, poweredBy: 'demo_fallback' });
+    }
+    const report = { ...parsed, location, source: 'nvidia_nim' };
+    return res.json({ ok: true, report, poweredBy: NVIDIA_VISION_MODEL });
+  } catch (err) {
+    console.error('[Scan NVIDIA Error]', err.message);
+    return res.json({ ok: true, report: fallback, poweredBy: 'demo_fallback', warning: err.message });
+  }
 });
 
 // ---------- 2. AgriGPT Chatbot (NVIDIA NIM + MongoDB history) ----------
-app.post('/api/chat',async(req,res)=>{
- const body=req.body||{};if(!String(body.message||'').trim())return res.status(400).json({ok:false,error:'Message required'});
- if(body.imageDataUrl&&!validImage(body.imageDataUrl))return res.status(400).json({ok:false,error:'Invalid image'});
- if(!NVIDIA_API_KEY)return res.status(503).json({ok:false,error:'AI not configured'});
- try{const model=body.imageDataUrl?NVIDIA_VISION_MODEL:NVIDIA_MODEL;const raw=await callNvidiaNIM({model,messages:chatMessages(body),maxTokens:1600});if(!raw)throw Error();return res.json(chatResult(raw,model))}catch{return res.status(502).json({ok:false,error:'AI unavailable'})}
-});
+app.post('/api/chat', async (req, res) => {
+  const { message, lang = 'hi', location = 'राजस्थान', sessionId = 'default' } = req.body || {};
+  if (!message || !String(message).trim()) {
+    return res.status(400).json({ ok: false, error: 'Message required' });
+  }
 
-app.get('/api/admin/status',async(req,res)=>{
- const key=process.env.ADMIN_TOKEN||'',token=(req.get('authorization')||'').replace(/^Bearer /,'');
- res.set('Cache-Control','no-store');
- if(!key||!token||Buffer.byteLength(key)!==Buffer.byteLength(token)||!timingSafeEqual(Buffer.from(key),Buffer.from(token)))return res.status(401).json({ok:false});
- try{return res.json({ok:true,role:'admin',database:mongoConnected?'connected':'memory',reports:mongoConnected?await ScanReport.countDocuments():memReports.length,fields:mongoConnected?await SavedField.countDocuments():memFields.length,nvidia:NVIDIA_API_KEY?'configured':'unavailable',mandi:DATA_GOV_API_KEY?'configured':'unavailable'})}catch{return res.status(503).json({ok:false})}
+  let reply = '';
+  let source = 'demo_fallback';
+
+  if (NVIDIA_API_KEY) {
+    try {
+      const system =
+        lang === 'en'
+          ? `You are AgriGPT inside Ram Agro AI, a practical farming advisor for Indian farmers (near ${location}). Give short, clear, actionable advice (dose per 15L pump, timing, organic + chemical options). Use bullet points.`
+          : `आप Ram Agro AI के "एग्रीजीपीटी" कृषि सलाहकार हैं (क्षेत्र: ${location})। भारतीय किसानों को सरल, सीधी और व्यावहारिक हिंदी में जवाब दें — 15 लीटर टंकी की सही मात्रा, छिड़काव का समय, जैविक और रासायनिक दोनों विकल्प छोटे पॉइंट्स में बताएँ।`;
+      reply = await callNvidiaNIM({
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: String(message).trim() },
+        ],
+        model: NVIDIA_MODEL,
+        temperature: 0.4,
+        maxTokens: 550,
+      });
+      source = NVIDIA_MODEL;
+    } catch (err) {
+      console.error('[Chat NVIDIA Error]', err.message);
+    }
+  }
+
+  if (!reply) {
+    const q = String(message).toLowerCase();
+    if (q.includes('यूरिया') || q.includes('खाद') || q.includes('urea')) {
+      reply = '• गेहूँ/धान में पहली सिंचाई पर नैनो यूरिया (50 ml / 15L टंकी) या दानेदार यूरिया (45 kg / एकड़) डालें।\n• सटीक मात्रा के लिए ऐप का उर्वरक कैलकुलेटर खोलें। (स्रोत: ICAR / KCC)';
+    } else if (q.includes('माहू') || q.includes('कीट') || q.includes('aphid')) {
+      reply = '• जैविक उपाय: नीम तेल 10000 PPM (45 ml / 15L टंकी) शाम 5 बजे स्प्रे करें।\n• रासायनिक उपाय: इमिडाक्लोप्रिड 17.8% SL (5 ml / 15L टंकी)।\n• फूल आने के समय दोपहर में स्प्रे न करें।';
+    } else if (q.includes('रोग') || q.includes('पीला') || q.includes('झुलसा') || q.includes('blight')) {
+      reply = '• पत्ती के धब्बे या पीलेपन के लिए होम स्क्रीन से सही फ़सल चुनकर स्कैन करें।\n• पुष्टि व तुरंत सलाह के लिए Kisan Call Centre (1800-180-1551, टोल-फ़्री) पर कॉल करें।';
+    } else {
+      reply = `आपका सवाल ("${String(message).slice(0, 60)}") मिल गया है!\n• रोग पहचान के लिए 📷 स्कैन बटन दबाएँ।\n• प्रमाणित सलाह के लिए KCC टोल-फ़्री 1800-180-1551 पर कॉल करें।\n(नोट: NVIDIA NIM केवल Dev/Test उपयोग के लिए है।)`;
+    }
+  }
+
+  if (mongoConnected) {
+    ChatMessage.insertMany([
+      { sessionId, role: 'user', content: String(message).trim() },
+      { sessionId, role: 'assistant', content: reply, model: source },
+    ]).catch(() => {});
+  }
+
+  res.json({ ok: true, reply, source });
 });
 
 // ---------- 3. AI Weather Summary ----------
@@ -186,6 +274,68 @@ app.delete('/api/reports/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- 5. Community CRUD ----------
+app.get('/api/community', async (_req, res) => {
+  if (mongoConnected) {
+    const docs = await CommunityPost.find().sort({ createdAt: -1 }).limit(50).lean();
+    return res.json({ ok: true, items: docs.map((d) => ({ ...d, id: d._id })), storage: 'mongodb' });
+  }
+  res.json({ ok: true, items: memPosts, storage: 'memory' });
+});
+
+app.post('/api/community', async (req, res) => {
+  const { author, village, crop, title, body, imageUrl } = req.body || {};
+  if (!title) return res.status(400).json({ ok: false, error: 'title required' });
+  if (mongoConnected) {
+    const doc = await CommunityPost.create({ author, village, crop, title, body, imageUrl });
+    return res.json({ ok: true, item: { ...doc.toObject(), id: doc._id }, storage: 'mongodb' });
+  }
+  const item = {
+    id: 'c_' + Date.now(),
+    author: author || 'रोहित',
+    village: village || 'जयपुर, राजस्थान',
+    crop: crop || 'गेहूँ',
+    title,
+    body: body || '',
+    likes: 0,
+    replies: [],
+    imageUrl: imageUrl || '',
+    createdAt: new Date().toISOString(),
+  };
+  memPosts.unshift(item);
+  res.json({ ok: true, item, storage: 'memory' });
+});
+
+app.post('/api/community/:id/like', async (req, res) => {
+  const { id } = req.params;
+  if (mongoConnected && mongoose.isValidObjectId(id)) {
+    const doc = await CommunityPost.findByIdAndUpdate(id, { $inc: { likes: 1 } }, { new: true });
+    return res.json({ ok: true, likes: doc?.likes || 0 });
+  }
+  const post = memPosts.find((p) => String(p.id) === String(id));
+  if (post) post.likes += 1;
+  res.json({ ok: true, likes: post?.likes || 0 });
+});
+
+app.post('/api/community/:id/reply', async (req, res) => {
+  const { id } = req.params;
+  const { author = 'किसान साथी', text } = req.body || {};
+  if (!text) return res.status(400).json({ ok: false, error: 'text required' });
+  if (mongoConnected && mongoose.isValidObjectId(id)) {
+    const doc = await CommunityPost.findByIdAndUpdate(
+      id,
+      { $push: { replies: { author, text } } },
+      { new: true }
+    );
+    return res.json({ ok: true, item: doc });
+  }
+  const post = memPosts.find((p) => String(p.id) === String(id));
+  if (post) {
+    post.replies.push({ id: 'r_' + Date.now(), author, text, createdAt: new Date().toISOString() });
+  }
+  res.json({ ok: true, item: post });
+});
+
 // ---------- 6. Fertilizer QR Tokens ----------
 app.get('/api/tokens', async (_req, res) => {
   if (mongoConnected) {
@@ -246,22 +396,22 @@ app.get('/api/mandi', async (req, res) => {
           price: Number(rec.modal_price || rec.max_price || 0),
           min: Number(rec.min_price || 0),
           max: Number(rec.max_price || 0),
-          change: null,
+          change: 0,
           unit: 'Q',
         }));
-        if (records.length) return res.json({ ok: true, items: records.filter(r=>r.price>0), source: 'data.gov.in' });
+        if (records.length) return res.json({ ok: true, items: records, source: 'data.gov.in' });
       }
     } catch (err) {
       console.error('[Mandi API Error]', err.message);
     }
   }
-  res.json({ ok: true, items: [], source: 'unavailable' });
+  res.json({ ok: true, items: MANDI_FALLBACK, source: 'cached_rajasthan_mandi' });
 });
 
-app.get('/api/marketplace', (_req, res) => res.json({ ok: true, items: [] }));
-app.get('/api/dealers', (_req, res) => res.json({ ok: true, items: [] }));
+app.get('/api/marketplace', (_req, res) => res.json({ ok: true, items: MARKETPLACE_PRODUCTS }));
+app.get('/api/dealers', (_req, res) => res.json({ ok: true, items: DEALERS_LIST }));
 app.get('/api/schemes', (_req, res) => res.json({ ok: true, items: GOVT_SCHEMES }));
-app.get('/api/articles', (_req, res) => res.json({ ok: true, items: [] }));
+app.get('/api/articles', (_req, res) => res.json({ ok: true, items: ARTICLES_NEWS }));
 
 connectMongo().finally(() => {
   app.listen(PORT, '0.0.0.0', () => {

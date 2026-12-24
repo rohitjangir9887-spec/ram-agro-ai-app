@@ -3,11 +3,11 @@ import mongoose from 'mongoose';
 const scanReportSchema = new mongoose.Schema(
   {
     crop: { type: String, default: 'फ़सल' },
-    category: { type: String, enum: ['disease', 'plant', 'auto', 'pest', 'nutrient', 'weed'], default: 'disease' },
+    category: { type: String, enum: ['disease', 'pest', 'nutrient', 'weed'], default: 'disease' },
     diseaseName: { type: String, required: true },
     diseaseNameEn: { type: String, default: '' },
     subtitle: { type: String, default: '' },
-    severity: { type: String, enum: ['low', 'moderate', 'high', 'treated', 'unknown'], default: 'moderate' },
+    severity: { type: String, enum: ['low', 'moderate', 'high', 'treated'], default: 'moderate' },
     confidence: { type: Number, default: 91 },
     chemical: {
       name: String,

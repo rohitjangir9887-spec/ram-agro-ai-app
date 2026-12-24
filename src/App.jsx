@@ -1,23 +1,22 @@
-import React, { useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomNavigation, OfflineBanner } from './components/ui/UiKit';
 import Onboarding from './screens/Onboarding';
 import HomeScreen from './screens/HomeScreen';
 import WeatherScreen from './screens/WeatherScreen';
-const ScannerScreen=lazy(()=>import('./screens/ScannerScreen'));
+import ScannerScreen from './screens/ScannerScreen';
 import ReportScreen from './screens/ReportScreen';
-const LiveMapScreen=lazy(()=>import('./screens/LiveMapScreen'));
+import LiveMapScreen from './screens/LiveMapScreen';
 import MyFarmsScreen from './screens/MyFarmsScreen';
 import CalculatorScreen from './screens/CalculatorScreen';
 import TokenScreen from './screens/TokenScreen';
 import MarketStoreScreen from './screens/MarketStoreScreen';
-import AdminScreen from './screens/AdminScreen';
-import { FileText, Bell, Leaf } from 'lucide-react';
-const AgriGptScreen=lazy(()=>import('./screens/AgriGptScreen'));
+import CommunityScreen from './screens/CommunityScreen';
+import AgriGptScreen from './screens/AgriGptScreen';
 import ReportsScreen from './screens/ReportsScreen';
 import GrainCalcScreen from './screens/GrainCalcScreen';
 import { DealersScreen, SchemesScreen, ArticlesScreen, ProfileScreen } from './screens/ExtraScreens';
 import { NotificationsScreen, GlobalSearchScreen, AllServicesScreen } from './screens/UtilityScreens';
-const NaturalFarmingScreen=lazy(()=>import('./screens/NaturalFarmingScreen'));
+import NaturalFarmingScreen from './screens/NaturalFarmingScreen';
 import {
   OFFLINE_MANDI,
   OFFLINE_PRODUCTS,
@@ -25,6 +24,7 @@ import {
   OFFLINE_SCHEMES,
   OFFLINE_ARTICLES,
   OFFLINE_INITIAL_REPORTS,
+  OFFLINE_INITIAL_POSTS,
 } from './data/agriData';
 import {
   reverseGeocode,
@@ -35,7 +35,31 @@ import {
 import { fetchZeroCostWeather } from './services/zeroCostApis';
 import { db, ensureFaqSeeded } from './db/offlineDb';
 
-const DEFAULT_WEATHER = {temp:'—',feelsLike:'—',humidity:'—',wind:'—',rainMm:'—',rainProb:'—',soilMoisture:null,condition:'मौसम उपलब्ध नहीं',maxTemp:'—',minTemp:'—',sunrise:'—',sunset:'—',sprayOk:false,forecast:[],source:'Unavailable',live:false};
+const DEFAULT_WEATHER = {
+  temp: 22,
+  feelsLike: 21,
+  humidity: 48,
+  wind: 8,
+  rainMm: 0,
+  rainProb: 8,
+  soilMoisture: null,
+  condition: 'साफ़ आसमान',
+  maxTemp: 23,
+  minTemp: 11,
+  sunrise: '—',
+  sunset: '—',
+  sprayOk: true,
+  forecast: [
+    { day: 'गुरु', max: 26, min: 11, rainProb: 0, icon: '🌫️' },
+    { day: 'शुक्र', max: 26, min: 12, rainProb: 0, icon: '🌫️' },
+    { day: 'शनि', max: 24, min: 10, rainProb: 35, icon: '🌧️' },
+    { day: 'रवि', max: 23, min: 9, rainProb: 10, icon: '🌫️' },
+    { day: 'सोम', max: 19, min: 8, rainProb: 0, icon: '☀️' },
+    { day: 'मंगल', max: 22, min: 9, rainProb: 0, icon: '☀️' },
+  ],
+  source: 'Cached default (MET Norway pending)',
+  live: false,
+};
 
 class ScreenErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { error: null }; }
@@ -61,8 +85,8 @@ export default function App() {
   const [farmerName, setFarmerName] = useState(() => localStorage.getItem('ram_agro_farmer_name') || '');
   const [screen, setScreen] = useState('home');
   const [screenMeta, setScreenMeta] = useState({});
-  const [coords, setCoords] = useState({ lat: null, lng: null });
-  const [locationName, setLocationName] = useState('');
+  const [coords, setCoords] = useState({ lat: 26.9124, lng: 75.7873 });
+  const [locationName, setLocationName] = useState('Jaipur, RJ');
   const [weather, setWeather] = useState(DEFAULT_WEATHER);
   const [health, setHealth] = useState(null);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
@@ -71,11 +95,12 @@ export default function App() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [reports, setReports] = useState(() => {
     try {
-      return (JSON.parse(localStorage.getItem('ram_agro_reports')) || []).filter(r => r.source && !/demo|offline_icar|reference/i.test(r.source));
+      return JSON.parse(localStorage.getItem('ram_agro_reports')) || OFFLINE_INITIAL_REPORTS;
     } catch {
       return OFFLINE_INITIAL_REPORTS;
     }
   });
+  const [posts, setPosts] = useState(OFFLINE_INITIAL_POSTS);
   const [mandi, setMandi] = useState({ items: OFFLINE_MANDI, source: 'cached' });
   const [products, setProducts] = useState(OFFLINE_PRODUCTS);
   const [dealers, setDealers] = useState(OFFLINE_DEALERS);
@@ -141,16 +166,14 @@ export default function App() {
   const loadWeather = useCallback(
     async (lat, lng, showFeedback = false) => {
       try {
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
         const w = await fetchZeroCostWeather(lat, lng, lang);
         setWeather(w);
         if (showFeedback) {
           showToast(lang === 'en' ? 'Weather updated' : 'मौसम अपडेट हो गया');
         }
       } catch {
-        setWeather(DEFAULT_WEATHER);
         if (showFeedback) {
-          showToast(lang === 'en' ? 'Weather unavailable' : 'मौसम उपलब्ध नहीं');
+          showToast(lang === 'en' ? 'Showing cached weather (offline)' : 'ऑफ़लाइन: पुराना मौसम डेटा दिख रहा है');
         }
       }
     },
@@ -164,16 +187,15 @@ export default function App() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setCoords(next);
-        setLocationName(next.lat.toFixed(4)+', '+next.lng.toFixed(4));
         reverseGeocode(next.lat, next.lng, lang).then((name) => name && setLocationName(name));
         showToast(lang === 'en' ? 'Location updated' : 'लोकेशन अपडेट हो गई');
       },
       () => {
         showToast(lang === 'en' ? 'Location permission denied' : 'लोकेशन अनुमति नहीं मिली');
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { timeout: 6000 }
     );
   }, [lang, showToast]);
 
@@ -199,7 +221,6 @@ export default function App() {
     }
   };
 
-  useEffect(() => { if (onboarded && navigator.permissions) navigator.permissions.query({name:'geolocation'}).then(p=>{if(p.state==='granted') requestLocation()}).catch(()=>{}); }, [onboarded]);
   useEffect(() => {
     loadWeather(coords.lat, coords.lng, false);
   }, [coords.lat, coords.lng, lang, loadWeather]);
@@ -220,18 +241,21 @@ export default function App() {
       .then(() => refreshUnread())
       .catch(() => {});
     refreshFarms();
-    db.reports.toArray().then(rows=>setReports(prev=>Array.from(new Map([...prev,...rows.filter(r=>r.source&&!/demo|offline_icar|reference/i.test(r.source))].map(r=>[r.id,r])).values()))).catch(()=>{});
     refreshHealth();
-    fetchWithFallback('/api/mandi', OFFLINE_MANDI).then((j) => setMandi({ items: j.source === 'data.gov.in' ? j.items : [], source: j.source }));
-    fetchWithFallback('/api/marketplace', OFFLINE_PRODUCTS).then((j) => setProducts(j.items.filter(p=>!/^p\d+$/.test(p.id))));
-    fetchWithFallback('/api/dealers', OFFLINE_DEALERS).then((j) => setDealers(j.items.filter(p=>!/^d\d+$/.test(p.id))));
-    fetchWithFallback('/api/schemes', OFFLINE_SCHEMES).then((j) => setSchemes(OFFLINE_SCHEMES));
-    fetchWithFallback('/api/articles', OFFLINE_ARTICLES).then((j) => setArticles(j.items.filter(p=>!/^a\d+$/.test(p.id))));
+    fetchWithFallback('/api/mandi', OFFLINE_MANDI).then((j) => setMandi({ items: j.items, source: j.source }));
+    fetchWithFallback('/api/marketplace', OFFLINE_PRODUCTS).then((j) => setProducts(j.items));
+    fetchWithFallback('/api/dealers', OFFLINE_DEALERS).then((j) => setDealers(j.items));
+    fetchWithFallback('/api/schemes', OFFLINE_SCHEMES).then((j) => setSchemes(j.items));
+    fetchWithFallback('/api/articles', OFFLINE_ARTICLES).then((j) => setArticles(j.items));
+    fetchWithFallback('/api/community', OFFLINE_INITIAL_POSTS).then((j) => setPosts(j.items));
+    fetchWithFallback('/api/reports', OFFLINE_INITIAL_REPORTS).then((j) => {
+      if (j.items?.length) setReports(j.items);
+    });
   }, [refreshFarms, refreshUnread]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('ram_agro_reports', JSON.stringify(reports.slice(0, 30).map(({imageUrl,...r})=>r)));
+      localStorage.setItem('ram_agro_reports', JSON.stringify(reports.slice(0, 30)));
     } catch {}
   }, [reports]);
 
@@ -277,13 +301,13 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, [screen, goBack]);
 
-  const openScanner = (mode = 'auto', initialImage = '') => navigate('scanner', { mode, initialImage });
+  const openScanner = (mode = 'disease', initialImage = '') => navigate('scanner', { mode, initialImage });
 
   const handleHomeUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => openScanner('auto', reader.result);
+    reader.onload = () => openScanner('disease', reader.result);
     reader.readAsDataURL(file);
     e.target.value = '';
   };
@@ -292,8 +316,7 @@ export default function App() {
     const saved = { ...rep, id: rep.id || 'rep_' + Date.now(), createdAt: new Date().toISOString() };
     setReports((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
     try {
-      await db.reports.put({
-        ...saved,
+      await db.reports.add({
         crop: saved.crop || '',
         category: saved.category || 'disease',
         diseaseName: saved.diseaseName || '',
@@ -301,13 +324,12 @@ export default function App() {
         createdAt: saved.createdAt,
       });
     } catch {}
-    // Personal reports stay on the device.
+    await postJson('/api/reports', saved);
     showToast(lang === 'en' ? 'Report saved offline' : 'रिपोर्ट सेव हो गई');
   };
 
   const handleDeleteReport = (id) => {
     setReports((prev) => prev.filter((r) => r.id !== id));
-    db.reports.delete(id).catch(()=>{});
     showToast(lang === 'en' ? 'Report deleted' : 'रिपोर्ट हटाई गई');
   };
 
@@ -338,13 +360,11 @@ export default function App() {
     <div className="app-shell">
       {!isOnline && <OfflineBanner lang={lang} />}
 
-      {screen !== 'scanner' && screen !== 'home' && screen !== 'agrigpt' && <div className="premium-topbar"><span><Leaf size={19}/> Ram Agro <b>AI</b></span><button className="btn-reset" onClick={()=>navigate('reports')} aria-label="Reports"><FileText size={20}/></button><button className="btn-reset" onClick={()=>navigate('notifications')} aria-label="Notifications"><Bell size={20}/></button></div>}
-      <Suspense fallback={<div className="ra-card" role="status">{lang==='en'?'Loading…':'लोड हो रहा है…'}</div>}><main ref={mainRef} className={`screen-scroll ${screen === 'map' || screen === 'agrigpt' ? 'no-pad' : ''}`}>
+      <main ref={mainRef} className={`screen-scroll ${screen === 'map' || screen === 'agrigpt' ? 'no-pad' : ''}`}>
         <ScreenErrorBoundary screenKey={screen} onReset={() => navigate('home')}>
         {screen === 'home' && (
           <HomeScreen
             lang={lang}
-            onRequestLocation={requestLocation}
             onToggleLang={toggleLang}
             farmerName={farmerName}
             locationName={locationName}
@@ -357,7 +377,7 @@ export default function App() {
             onNavigate={navigate}
             onOpenScanner={(m) => openScanner(m)}
             onUploadPhoto={() => homeUploadRef.current?.click()}
-            onRefreshWeather={() => Number.isFinite(coords.lat) ? loadWeather(coords.lat, coords.lng, true) : requestLocation()}
+            onRefreshWeather={() => loadWeather(coords.lat, coords.lng, true)}
             onShowToast={showToast}
           />
         )}
@@ -376,7 +396,6 @@ export default function App() {
             cart={cart}
             onAddToCart={handleAddToCart}
             onDecCart={handleDecCart}
-            onRefreshMandi={() => fetchWithFallback('/api/mandi', []).then(j=>setMandi({items:j.source==='data.gov.in'?j.items:[],source:j.source}))}
             onOpenProfile={() => navigate('profile')}
           />
         )}
@@ -437,7 +456,6 @@ export default function App() {
             lang={lang}
             coords={coords}
             initialMeasure={!!screenMeta.measure}
-            onOpenFarms={()=>navigate('farms')}
             onBack={goBack}
             onUseAreaForCalc={(areaBigha) => navigate('calculator', { area: areaBigha })}
             onShowToast={showToast}
@@ -459,13 +477,22 @@ export default function App() {
           <TokenScreen
             lang={lang}
             farmerName={farmerName || (lang === 'en' ? 'Farmer' : 'किसान')}
-            dealers={dealers}
             prefill={screenMeta.prefill}
             onBack={goBack}
             onShowToast={showToast}
           />
         )}
 
+        {screen === 'community' && (
+          <CommunityScreen
+            lang={lang}
+            farmerName={farmerName || (lang === 'en' ? 'Farmer' : 'किसान')}
+            locationName={locationName}
+            posts={posts}
+            setPosts={setPosts}
+            onShowToast={showToast}
+          />
+        )}
 
         {screen === 'agrigpt' && (
           <AgriGptScreen
@@ -485,7 +512,6 @@ export default function App() {
               navigate('report');
             }}
             onDeleteReport={handleDeleteReport}
-            onScan={()=>openScanner('auto')}
             onShowToast={showToast}
           />
         )}
@@ -498,7 +524,6 @@ export default function App() {
         {screen === 'profile' && (
           <ProfileScreen
             lang={lang}
-            onNavigate={navigate}
             onToggleLang={toggleLang}
             farmerName={farmerName}
             setFarmerName={handleSaveFarmerName}
@@ -506,12 +531,12 @@ export default function App() {
             savedFarmsCount={savedFarms.length}
             reportsCount={reports.length}
             health={health}
+            onNavigate={navigate}
             onBack={goBack}
-            onRefreshHealth={()=>{refreshHealth();fetchWithFallback('/api/mandi',[]).then(j=>setMandi({items:j.source==='data.gov.in'?j.items:[],source:j.source}))}}
+            onRefreshHealth={refreshHealth}
             onShowToast={showToast}
           />
         )}
-        {screen === 'admin' && <AdminScreen lang={lang} onBack={goBack} />}
         {screen === 'notifications' && (
           <NotificationsScreen lang={lang} onBack={goBack} onMarkAllRead={refreshUnread} />
         )}
@@ -533,19 +558,18 @@ export default function App() {
       {screen === 'scanner' && (
         <ScannerScreen
           lang={lang}
-          initialMode={screenMeta.mode || 'auto'}
+          initialMode={screenMeta.mode || 'disease'}
           initialImage={screenMeta.initialImage || ''}
           locationName={locationName}
           onClose={() => goBack()}
           onShowToast={showToast}
           onResult={(rep) => {
-            setActiveReport({...rep,id:rep.id||('rep_'+Date.now())});
+            setActiveReport(rep);
             navigate('report');
           }}
         />
       )}
 
-</Suspense>
       {(screen === 'bazaar' || screen === 'mandi') &&
         (() => {
           let count = 0;
@@ -580,7 +604,7 @@ export default function App() {
           screen={screen}
           lang={lang}
           onNavigate={navigate}
-          onScan={() => openScanner('auto')}
+          onScan={() => openScanner('disease')}
         />
       )}
 

@@ -32,7 +32,7 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
   if (!report) return null;
 
   const rx = tab === 'chemical' ? report.chemical : report.organic;
-  const sev = SEV[report.severity] || {hi:'पुष्टि आवश्यक',en:'Uncertain',tone:'neutral'};
+  const sev = SEV[report.severity] || SEV.moderate;
 
   const toggleAudio = () => {
     if (speaking) { stopSpeaking(); setSpeaking(false); return; }
@@ -62,7 +62,7 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
       {/* Image Banner */}
       <div style={{ position: 'relative', height: 184, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--sage-card)' }}>
         {report.imageUrl ? (
-          <img src={report.imageUrl} alt={report.diseaseName} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          <img src={report.imageUrl} alt={report.diseaseName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         ) : (
           <NaturalLeafSvg />
         )}
@@ -75,9 +75,9 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
       <section className="ra-card stack-sm">
         <div className="row-between" style={{ alignItems: 'flex-start', gap: 10 }}>
           <div>
-            <div className="ra-meta">{report.category==='plant'?t('पौधा पहचान','Plant identification'):t('संभावित रोग / पौधा','Possible issue / plant')} · {report.crop}{report.affectedPart ? ` · ${report.affectedPart}` : ''}</div>
+            <div className="ra-meta">{report.crop}{report.affectedPart ? ` · ${report.affectedPart}` : ''}</div>
             <h2 style={{ fontSize: 18.5, fontWeight: 700, marginTop: 2 }}>{report.diseaseName}</h2>
-            <p className="ra-card-sub" style={{ marginTop: 3 }}>{report.subtitle}</p>{report.scientificName&&<p className="ra-meta">{report.scientificName}</p>}<p className="ra-meta">{t('मॉडल','Model')}: {report.source}</p>
+            <p className="ra-card-sub" style={{ marginTop: 3 }}>{report.subtitle}</p>
           </div>
           <AudioControls speaking={speaking} onToggle={toggleAudio} labelListen={t('सुनें', 'Listen')} labelStop={t('रोकें', 'Stop')} />
         </div>
@@ -91,14 +91,14 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
       </section>
 
       {/* Organic / Chemical Segmented Tabs */}
-      {(report.chemical||report.organic)&&<div className="ra-seg">
+      <div className="ra-seg">
         <button className={tab === 'organic' ? 'active' : ''} onClick={() => setTab('organic')}>
           <span className="row" style={{ justifyContent: 'center', gap: 5 }}><Leaf size={15} /> {t('जैविक / रोकथाम', 'Organic')}</span>
         </button>
         <button className={tab === 'chemical' ? 'active' : ''} onClick={() => setTab('chemical')}>
           <span className="row" style={{ justifyContent: 'center', gap: 5 }}><FlaskConical size={15} /> {t('रासायनिक संदर्भ', 'Chemical Ref.')}</span>
         </button>
-      </div>}
+      </div>
 
       {rx && (
         <section className={`ra-card ${tab === 'organic' ? 'mint' : ''} stack-sm`}>

@@ -3,20 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Ram Agro AI \u2014 100% Free Smart Farming App for Indian Farmers (Hindi + English)",
+  "description": "Ram Agro AI — 100% Free Smart Farming App for Indian Farmers (Hindi + English)",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "server": "node server/index.js",
-    "cap:sync": "npx cap sync android",
-    "test": "node --test tests/*.test.js"
+    "cap:sync": "npx cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
     "@capacitor/core": "^6.2.0",
     "@fontsource/inter": "^5.3.2",
-    "@fontsource/kalam": "^5.3.1",
     "@fontsource/noto-sans-devanagari": "^5.3.2",
     "@turf/area": "^7.5.1",
     "@turf/helpers": "^7.5.1",

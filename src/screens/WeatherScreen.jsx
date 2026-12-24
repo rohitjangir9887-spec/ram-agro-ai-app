@@ -88,7 +88,7 @@ export default function WeatherScreen({ lang, locationName, weather, onBack, onS
             <WeatherGlyph condition={weather.condition} size={46} />
             <div style={{ marginTop: 6 }}>
               <StatusBadge tone={weather.live ? 'success' : 'warning'}>
-                {weather.live ? t('पूर्वानुमान (Live)', 'Live Forecast') : t('डेटा उपलब्ध नहीं', 'Unavailable')}
+                {weather.live ? t('पूर्वानुमान (Live)', 'Live Forecast') : t('कैश डेटा', 'Cached')}
               </StatusBadge>
             </div>
           </div>

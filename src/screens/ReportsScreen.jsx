@@ -18,12 +18,12 @@ import { db } from '../db/offlineDb';
 
 const SEV_META = {
   low: { hi: 'हल्का', en: 'Low', tone: 'info' },
-  moderate: { hi: 'मध्यम', en: 'Moderate', tone: 'warning' },
+  moderate: { hi: 'मध्यम', en: 'Mod', tone: 'warning' },
   high: { hi: 'गंभीर', en: 'High', tone: 'error' },
   treated: { hi: 'ठीक', en: 'Treated', tone: 'success' },
-  unknown: { hi: 'अनिश्चित', en: 'Uncertain', tone: 'warning' },
 };
-export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteReport, onScan, onShowToast }) {
+
+export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteReport, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
   const [tab, setTab] = useState('reports');
   const [q, setQ] = useState('');
@@ -142,11 +142,11 @@ export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteRep
           </div>
 
           {filtered.length === 0 ? (
-            <div className="stack"><EmptyState icon={<FileText size={24} />} title={t('कोई रिपोर्ट नहीं मिली', 'No reports found')} /><button className="ra-btn primary" onClick={onScan}>{t('पहला स्कैन करें','Start scan')}</button></div>
+            <EmptyState icon={<FileText size={24} />} title={t('कोई रिपोर्ट नहीं मिली', 'No reports found')} />
           ) : (
             <div className="stack-xs">
               {filtered.map((r) => {
-                const sevInfo = SEV_META[r.severity] || SEV_META.unknown;
+                const sevInfo = SEV_META[r.severity] || SEV_META.moderate;
                 return (
                   <div
                     key={r.id}

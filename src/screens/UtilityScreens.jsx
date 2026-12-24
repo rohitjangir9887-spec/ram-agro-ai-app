@@ -70,9 +70,9 @@ export function GlobalSearchScreen({ lang, mandiItems = [], articles = [], schem
   const term = q.trim().toLowerCase();
 
   const quickNav = [
-    { Icon:Camera, label: t('फ़सल स्कैनर', 'Crop Scanner'), action: () => onNavigate('scanner') },
-    { Icon:Sprout, label: t('प्राकृतिक खेती (18 उत्पाद)', 'Natural Farming (18)'), action: () => onNavigate('natural') },
-    { Icon:Calculator, label: t('खाद गणना (NPK)', 'Fertilizer Calc'), action: () => onNavigate('calculator') },
+    { label: t('फ़सल स्कैनर', 'Crop Scanner'), action: () => onNavigate('scanner') },
+    { label: t('प्राकृतिक खेती (18 उत्पाद)', 'Natural Farming (18)'), action: () => onNavigate('natural') },
+    { label: t('खाद गणना (NPK)', 'Fertilizer Calc'), action: () => onNavigate('calculator') },
     { label: t('दाना हिसाब व मिट्टी', 'Seed & Soil Calc'), action: () => onNavigate('grain') },
     { label: t('लाइव खेत मैप', 'Live Farm Map'), action: () => onNavigate('map') },
     { label: t('खाद QR टोकन', 'Fertilizer QR Token'), action: () => onNavigate('token') },
@@ -94,7 +94,7 @@ export function GlobalSearchScreen({ lang, mandiItems = [], articles = [], schem
           <div className="ra-card-title" style={{ marginBottom: 6 }}>{t('सेवाएं', 'Services')}</div>
           {quickNav.map((item) => (
             <button key={item.label} onClick={item.action} className="btn-reset ra-row-item">
-              <span className="row" style={{ fontWeight: 500,gap:8 }}>{item.Icon?<item.Icon size={18}/>:<ChevronRight size={18}/>} {item.label}</span>
+              <span style={{ fontWeight: 500 }}>{item.label}</span>
               <ChevronRight size={16} color="var(--text-muted)" />
             </button>
           ))}
@@ -161,7 +161,7 @@ export function AllServicesScreen({ lang, onNavigate, onBack }) {
         { label: t('नज़दीकी डीलर', 'Dealers'), Icon: Store, action: () => onNavigate('dealers') },
         { label: t('सरकारी योजनाएँ', 'Schemes'), Icon: Landmark, action: () => onNavigate('schemes') },
         { label: t('लेख व समाचार', 'Articles'), Icon: BookOpen, action: () => onNavigate('articles') },
-        { label: t('कृषि AI', 'Agri AI'), Icon: MessageSquare, action: () => onNavigate('agrigpt') },
+        { label: t('AgriGPT (FAQ)', 'AgriGPT FAQ'), Icon: MessageSquare, action: () => onNavigate('agrigpt') },
         { label: t('रिपोर्ट्स व सेटिंग्स', 'Reports'), Icon: FileText, action: () => onNavigate('reports') },
         { label: t('प्रोफ़ाइल व सेटिंग्स', 'Settings'), Icon: Settings, action: () => onNavigate('profile') },
       ],

@@ -117,6 +117,25 @@ export async function ensureFaqSeeded() {
     try {
       const count = await db.faq.count();
       if (count === 0) await db.faq.bulkAdd(CERTIFIED_FAQ_SEED);
+      const nCount = await db.notifications.count();
+      if (nCount === 0) {
+        await db.notifications.bulkAdd([
+          {
+            type: 'weather',
+            title: 'मौसम जाँच उपलब्ध',
+            body: 'अपनी लोकेशन के लिए ताज़ा MET Norway मौसम और स्प्रे समय जाँचें।',
+            read: 0,
+            createdAt: new Date().toISOString(),
+          },
+          {
+            type: 'tip',
+            title: 'फ़सल जाँच सुरक्षा',
+            body: 'गलत पहचान से बचने के लिए स्कैन करने से पहले हमेशा सही फ़सल चुनें।',
+            read: 0,
+            createdAt: new Date(Date.now() - 3600000 * 6).toISOString(),
+          },
+        ]);
+      }
     } catch {}
   })();
   return seedingPromise;
