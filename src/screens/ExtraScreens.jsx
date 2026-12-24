@@ -357,8 +357,8 @@ export function ProfileScreen({
         )}
       </section>
 
-      <div className="ra-card sand row" style={{ gap: 8 }}>
-        <Info size={16} color="var(--text-2)" />
+      <div className="ra-card row" style={{ gap: 8, background: 'var(--surface-2)' }}>
+        <Info size={16} color="var(--primary)" />
         <span className="ra-meta">Ram Agro AI v3.0.0 · Package: com.ramagro.ai · 100% Free</span>
       </div>
     </div>

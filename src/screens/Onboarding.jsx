@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Leaf,
-  Users,
+  Sprout,
   Bell,
   MapPin,
   ChevronLeft,
@@ -31,13 +31,13 @@ const STEPS = [
     descEn: 'Verify your crop, snap a leaf photo, and review ICAR-aligned symptom guidance.',
   },
   {
-    key: 'community',
-    Icon: Users,
-    bg: 'var(--yellow-card)',
-    titleHi: 'किसान समुदाय और सलाह',
-    titleEn: 'Community & Guidance',
-    descHi: 'खेती से जुड़े सवाल पूछें, ऑफ़लाइन KCC/ICAR ज्ञानकोश पढ़ें और अपने अनुभव साझा करें।',
-    descEn: 'Browse offline KCC/ICAR FAQ and share practical field notes.',
+    key: 'natural',
+    Icon: Sprout,
+    bg: 'var(--sky-card)',
+    titleHi: 'प्राकृतिक खेती व रिपोर्ट्स',
+    titleEn: 'Natural Farming & Reports',
+    descHi: '18 देसी उत्पाद, ऑफ़लाइन KCC/ICAR सलाह और सभी जाँच रिपोर्ट एक जगह सुरक्षित रखें।',
+    descEn: '18 natural formulations, offline KCC/ICAR guidance, and saved scan reports.',
   },
   {
     key: 'notif',

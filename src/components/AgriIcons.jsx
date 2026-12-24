@@ -110,7 +110,7 @@ export const WeatherGlyph = ({ condition = '', size = 34 }) => {
 // Clean natural 2D landscape strip for bottom of weather card (non-busy)
 export const WeatherHorizonArt = () => (
   <svg viewBox="0 0 400 28" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, width: '100%', height: 22, opacity: 0.2, pointerEvents: 'none' }}>
-    <path d="M0 28 L0 16 Q70 2 160 15 T320 12 Q365 8 400 18 L400 28 Z" fill="#176B43" />
+    <path d="M0 28 L0 16 Q70 2 160 15 T320 12 Q365 8 400 18 L400 28 Z" fill="#00875A" />
     <path d="M0 28 L0 21 Q110 11 220 20 T400 17 L400 28 Z" fill="#124D34" />
   </svg>
 );

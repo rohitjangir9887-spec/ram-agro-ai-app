@@ -98,14 +98,14 @@ export default function HomeScreen({
   };
 
   const services = [
-    { id: 'farms', hi: 'मेरा खेत', en: 'My Farms', Icon: FarmBoundaryIcon, action: () => onNavigate('farms') },
-    { id: 'calc', hi: 'खाद गणना', en: 'Fertilizer', Icon: Calculator, action: () => onNavigate('calculator') },
-    { id: 'grain', hi: 'दाना हिसाब', en: 'Seed Calc', Icon: WheatIcon, action: () => onNavigate('grain') },
-    { id: 'weather', hi: 'मौसम', en: 'Weather', Icon: Sun, action: () => onNavigate('weather') },
-    { id: 'mandi', hi: 'मंडी भाव', en: 'Mandi', Icon: TrendingUp, action: () => onNavigate('bazaar', { tab: 'mandi' }) },
-    { id: 'token', hi: 'खाद टोकन', en: 'QR Token', Icon: QrCode, action: () => onNavigate('token') },
-    { id: 'schemes', hi: 'योजनाएँ', en: 'Schemes', Icon: Landmark, action: () => onNavigate('schemes') },
-    { id: 'dealers', hi: 'डीलर', en: 'Dealers', Icon: Store, action: () => onNavigate('dealers') },
+    { id: 'farms', hi: 'मेरा खेत', en: 'My Farms', Icon: FarmBoundaryIcon, bg: 'var(--green-tint)', fg: 'var(--primary)', action: () => onNavigate('farms') },
+    { id: 'calc', hi: 'खाद गणना', en: 'Fertilizer', Icon: Calculator, bg: 'var(--yellow-card)', fg: 'var(--warning)', action: () => onNavigate('calculator') },
+    { id: 'grain', hi: 'दाना हिसाब', en: 'Seed Calc', Icon: WheatIcon, bg: 'var(--green-tint)', fg: 'var(--primary)', action: () => onNavigate('grain') },
+    { id: 'weather', hi: 'मौसम', en: 'Weather', Icon: Sun, bg: 'var(--sky-card)', fg: 'var(--info)', action: () => onNavigate('weather') },
+    { id: 'mandi', hi: 'मंडी भाव', en: 'Mandi', Icon: TrendingUp, bg: 'var(--green-tint)', fg: 'var(--primary)', action: () => onNavigate('bazaar', { tab: 'mandi' }) },
+    { id: 'token', hi: 'खाद टोकन', en: 'QR Token', Icon: QrCode, bg: 'var(--sky-card)', fg: 'var(--info)', action: () => onNavigate('token') },
+    { id: 'schemes', hi: 'योजनाएँ', en: 'Schemes', Icon: Landmark, bg: 'var(--yellow-card)', fg: 'var(--warning)', action: () => onNavigate('schemes') },
+    { id: 'dealers', hi: 'डीलर', en: 'Dealers', Icon: Store, bg: 'var(--peach)', fg: 'var(--warning)', action: () => onNavigate('dealers') },
   ];
 
   const scanModes = [
@@ -410,9 +410,9 @@ export default function HomeScreen({
           onAction={() => onNavigate('services')}
         />
         <div className="ra-services-grid">
-          {services.map(({ id, hi, en, Icon, action }) => (
+          {services.map(({ id, hi, en, Icon, bg, fg, action }) => (
             <button key={id} onClick={action} className="btn-reset ra-service-tile">
-              <div className="ra-service-icon"><Icon size={21} /></div>
+              <div className="ra-service-icon" style={{ background: bg, color: fg, borderRadius: 12 }}><Icon size={20} /></div>
               <span className="ra-service-lbl">{t(hi, en)}</span>
             </button>
           ))}
@@ -467,8 +467,8 @@ export default function HomeScreen({
           </p>
         </button>
 
-        <button onClick={() => onNavigate('farms')} className="btn-reset ra-card beige stack-xs" style={{ textAlign: 'left' }}>
-          <ClipboardList size={18} color="var(--text)" />
+        <button onClick={() => onNavigate('farms')} className="btn-reset ra-card sky stack-xs" style={{ textAlign: 'left' }}>
+          <ClipboardList size={18} color="var(--info)" />
           <div className="ra-card-title">{t('आज के काम', 'Today’s Tasks')}</div>
           <p className="ra-card-sub">
             {primaryFarm
@@ -487,7 +487,7 @@ export default function HomeScreen({
         />
         <div
           onClick={() => onNavigate('map')}
-          style={{ height: 108, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border)', cursor: 'pointer', position: 'relative', background: 'var(--pistachio-card)' }}
+          style={{ height: 108, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--divider)', cursor: 'pointer', position: 'relative', background: 'var(--pistachio-card)' }}
         >
           <svg viewBox="0 0 380 110" style={{ width: '100%', height: '100%', display: 'block' }}>
             <rect width="380" height="110" fill="var(--pistachio-card)" />
@@ -496,7 +496,7 @@ export default function HomeScreen({
             <rect x="218" y="14" width="90" height="40" rx="4" fill="var(--sage-card)" />
             <path d="M0 64 Q140 54 240 66 T380 54" stroke="var(--surface)" strokeWidth="6" fill="none" />
             <path d="M196 0 Q206 50 188 110" stroke="var(--sky-card)" strokeWidth="5" fill="none" />
-            <polygon points="88,42 146,34 162,76 102,86" fill="rgba(23,107,67,0.18)" stroke="#176B43" strokeWidth="2" />
+            <polygon points="88,42 146,34 162,76 102,86" fill="rgba(0,135,90,0.18)" stroke="#00875A" strokeWidth="2" />
           </svg>
           <div style={{ position: 'absolute', bottom: 8, left: 10, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, padding: '3px 9px', fontSize: 11.5, fontWeight: 600 }}>
             {savedFarms.length > 0 ? `${totalAreaBigha.toFixed(2)} ${t('बीघा सहेजा गया', 'Bigha saved')}` : t('GPS से खेत सीमा मापें', 'Measure boundary with GPS')}

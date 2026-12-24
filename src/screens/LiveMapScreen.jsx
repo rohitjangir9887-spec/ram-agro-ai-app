@@ -52,7 +52,7 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
     mapRef.current = map;
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
-    L.circleMarker(center, { radius: 7, fillColor: '#176B43', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(map).bindPopup(t('आपकी लोकेशन', 'Your Location'));
+    L.circleMarker(center, { radius: 7, fillColor: '#00875A', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(map).bindPopup(t('आपकी लोकेशन', 'Your Location'));
 
     const alertGroup = L.layerGroup().addTo(map);
     alertGroupRef.current = alertGroup;
@@ -78,7 +78,7 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
       L.marker([d.lat, d.lng], { icon }).addTo(dealerGroup).bindPopup(`<b>${d.name}</b><br/>${d.address}`);
     });
 
-    polyRef.current = L.polygon([], { color: '#176B43', fillColor: '#176B43', fillOpacity: 0.16, weight: 2.5 }).addTo(map);
+    polyRef.current = L.polygon([], { color: '#00875A', fillColor: '#00875A', fillOpacity: 0.16, weight: 2.5 }).addTo(map);
     map.on('click', (e) => {
       if (!measureRef.current) return;
       setPoints((prev) => [...prev, { lat: e.latlng.lat, lng: e.latlng.lng }]);
@@ -92,7 +92,7 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
     polyRef.current.setLatLngs(points.map((p) => [p.lat, p.lng]));
     dotsRef.current.forEach((d) => d.remove());
     dotsRef.current = points.map((p) =>
-      L.circleMarker([p.lat, p.lng], { radius: 5, fillColor: '#176B43', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(mapRef.current)
+      L.circleMarker([p.lat, p.lng], { radius: 5, fillColor: '#00875A', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(mapRef.current)
     );
   }, [points]);
 

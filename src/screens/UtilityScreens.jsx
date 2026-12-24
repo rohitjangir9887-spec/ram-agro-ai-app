@@ -176,7 +176,7 @@ export function AllServicesScreen({ lang, onNavigate, onBack }) {
           <div className="ra-services-grid">
             {g.items.map(({ label, Icon, action }) => (
               <button key={label} onClick={action} className="btn-reset ra-service-tile">
-                <div className="ra-service-icon"><Icon size={21} /></div>
+                <div className="ra-service-icon" style={{ background: 'var(--green-tint)', color: 'var(--primary)', borderRadius: 12 }}><Icon size={20} /></div>
                 <span className="ra-service-lbl">{label}</span>
               </button>
             ))}

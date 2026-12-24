@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Mic, Send, Copy, Share2, Plus } from 'lucide-react';
 import { AppHeader, AudioControls, StatusBadge } from '../components/ui/UiKit';
-import { speakHindi, stopSpeaking } from '../services/api';
+import { speakHindi, stopSpeaking, getNimConfig } from '../services/api';
 import { db, searchOfflineFaq } from '../db/offlineDb';
 
 const QUICK = [
@@ -14,14 +14,15 @@ const QUICK = [
 
 export default function AgriGptScreen({ lang, initialQuestion = '', onBack, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
+  const nimActive = !!getNimConfig().apiKey;
   const welcomeMsg = {
     id: 'welcome',
     role: 'assistant',
     text: t(
-      'नमस्ते! यह ₹0 ऑफ़लाइन प्रमाणित KCC / ICAR ज्ञानकोश है। बिना इंटरनेट के फ़सल, रोग, खाद, मौसम और सरकारी योजनाओं के जवाब खोजें।\n(यह लाइव क्लाउड AI नहीं है — प्रमाणित ऑफ़लाइन FAQ उत्तर देता है।)',
-      'Hello! This is the ₹0 offline certified KCC/ICAR FAQ knowledge base. Search crop, disease, fertilizer, weather, and scheme guidance offline.\n(Clearly labeled offline FAQ — not pretending to be a live cloud LLM.)'
+      'नमस्ते! यह ₹0 ऑफ़लाइन प्रमाणित KCC / ICAR ज्ञानकोश है। बिना इंटरनेट के फ़सल, रोग, खाद, प्राकृतिक खेती और सरकारी योजनाओं के जवाब खोजें।',
+      'Hello! This is the ₹0 offline certified KCC/ICAR FAQ knowledge base. Search crop, disease, fertilizer, natural farming, and scheme guidance offline.'
     ),
-    source: 'ICAR / KCC Offline FAQ',
+    source: nimActive ? 'NIM + ICAR FAQ' : 'ICAR / KCC Offline FAQ',
   };
 
   const [messages, setMessages] = useState([welcomeMsg]);
@@ -50,8 +51,8 @@ export default function AgriGptScreen({ lang, initialQuestion = '', onBack, onSh
     const replyText = matches.length
       ? matches.map((m) => `${m.crop} — ${m.topic}\n${m.answer}`).join('\n\n')
       : t(
-          'इस प्रश्न का प्रमाणित ऑफ़लाइन उत्तर ज्ञानकोश में नहीं मिला।\n• Kisan Call Centre टोल-फ़्री 1800-180-1551 पर कॉल करें।\n• या "समुदाय" में सवाल पोस्ट करें।',
-          'No certified offline FAQ matched this query.\n• Call Kisan Call Centre (toll-free 1800-180-1551).\n• Or ask in the Community tab.'
+          'इस प्रश्न का प्रमाणित ऑफ़लाइन उत्तर ज्ञानकोश में नहीं मिला।\n• Kisan Call Centre टोल-फ़्री 1800-180-1551 पर कॉल करें।\n• या फ़सल स्कैनर से पत्ती की जाँच करें।',
+          'No certified offline FAQ matched this query.\n• Call Kisan Call Centre (toll-free 1800-180-1551).\n• Or use Crop Scanner to inspect leaf symptoms.'
         );
     const bMsg = {
       id: 'b_' + Date.now(),
@@ -94,7 +95,7 @@ export default function AgriGptScreen({ lang, initialQuestion = '', onBack, onSh
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - 64px)', minHeight: 520, padding: '0 14px' }} className="screen-in">
       <AppHeader
-        title={t('AgriGPT (ऑफ़लाइन FAQ)', 'AgriGPT (Offline FAQ)')}
+        title={t('Ram Agro AI सलाहकार', 'Ram Agro AI Assistant')}
         onBack={onBack}
         right={
           <button onClick={newChat} className="btn-reset ra-icon-btn" aria-label="New chat" title={t('नई चैट', 'New chat')}>
