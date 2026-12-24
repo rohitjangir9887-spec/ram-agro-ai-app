@@ -26,6 +26,10 @@ jobs:
         env:
           VITE_API_BASE: ${{ vars.RAM_AGRO_BACKEND_URL }}
       - run: npx cap sync android
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: "false"
       - name: Build APK
         run: |
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
