@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { toast as sonnerToast, Toaster } from 'sonner';
 import { BottomNavigation, OfflineBanner } from './components/ui/UiKit';
 import Onboarding from './screens/Onboarding';
 import HomeScreen from './screens/HomeScreen';
@@ -10,13 +11,13 @@ import MyFarmsScreen from './screens/MyFarmsScreen';
 import CalculatorScreen from './screens/CalculatorScreen';
 import TokenScreen from './screens/TokenScreen';
 import MarketStoreScreen from './screens/MarketStoreScreen';
-import CommunityScreen from './screens/CommunityScreen';
 import AgriGptScreen from './screens/AgriGptScreen';
 import ReportsScreen from './screens/ReportsScreen';
 import GrainCalcScreen from './screens/GrainCalcScreen';
 import { DealersScreen, SchemesScreen, ArticlesScreen, ProfileScreen } from './screens/ExtraScreens';
 import { NotificationsScreen, GlobalSearchScreen, AllServicesScreen } from './screens/UtilityScreens';
 import NaturalFarmingScreen from './screens/NaturalFarmingScreen';
+import AdminScreen from './screens/AdminScreen';
 import {
   OFFLINE_MANDI,
   OFFLINE_PRODUCTS,
@@ -24,7 +25,6 @@ import {
   OFFLINE_SCHEMES,
   OFFLINE_ARTICLES,
   OFFLINE_INITIAL_REPORTS,
-  OFFLINE_INITIAL_POSTS,
 } from './data/agriData';
 import {
   reverseGeocode,
@@ -100,7 +100,6 @@ export default function App() {
       return OFFLINE_INITIAL_REPORTS;
     }
   });
-  const [posts, setPosts] = useState(OFFLINE_INITIAL_POSTS);
   const [mandi, setMandi] = useState({ items: OFFLINE_MANDI, source: 'cached' });
   const [products, setProducts] = useState(OFFLINE_PRODUCTS);
   const [dealers, setDealers] = useState(OFFLINE_DEALERS);
@@ -108,17 +107,13 @@ export default function App() {
   const [articles, setArticles] = useState(OFFLINE_ARTICLES);
   const [activeReport, setActiveReport] = useState(null);
   const [cart, setCart] = useState({});
-  const [toast, setToast] = useState('');
 
   const homeUploadRef = useRef(null);
-  const toastTimerRef = useRef(null);
   const mainRef = useRef(null);
   const historyRef = useRef([]);
 
   const showToast = useCallback((msg) => {
-    setToast(msg);
-    clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToast(''), 2600);
+    sonnerToast(msg);
   }, []);
 
   const refreshFarms = useCallback(async () => {
@@ -247,7 +242,6 @@ export default function App() {
     fetchWithFallback('/api/dealers', OFFLINE_DEALERS).then((j) => setDealers(j.items));
     fetchWithFallback('/api/schemes', OFFLINE_SCHEMES).then((j) => setSchemes(j.items));
     fetchWithFallback('/api/articles', OFFLINE_ARTICLES).then((j) => setArticles(j.items));
-    fetchWithFallback('/api/community', OFFLINE_INITIAL_POSTS).then((j) => setPosts(j.items));
     fetchWithFallback('/api/reports', OFFLINE_INITIAL_REPORTS).then((j) => {
       if (j.items?.length) setReports(j.items);
     });
@@ -301,13 +295,13 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, [screen, goBack]);
 
-  const openScanner = (mode = 'disease', initialImage = '') => navigate('scanner', { mode, initialImage });
+  const openScanner = (mode = 'auto', initialImage = '') => navigate('scanner', { mode, initialImage });
 
   const handleHomeUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => openScanner('disease', reader.result);
+    reader.onload = () => openScanner('auto', reader.result);
     reader.readAsDataURL(file);
     e.target.value = '';
   };
@@ -382,7 +376,9 @@ export default function App() {
           />
         )}
 
-        {screen === 'natural' && <NaturalFarmingScreen lang={lang} onBack={goBack} />}
+        {screen === 'natural' && <NaturalFarmingScreen lang={lang} onBack={goBack} onShowToast={showToast} />}
+
+        {screen === 'admin' && <AdminScreen lang={lang} onBack={goBack} onShowToast={showToast} />}
 
         {(screen === 'bazaar' || screen === 'mandi') && (
           <MarketStoreScreen
@@ -457,6 +453,7 @@ export default function App() {
             coords={coords}
             initialMeasure={!!screenMeta.measure}
             onBack={goBack}
+            onOpenFarms={() => navigate('farms')}
             onUseAreaForCalc={(areaBigha) => navigate('calculator', { area: areaBigha })}
             onShowToast={showToast}
           />
@@ -483,20 +480,10 @@ export default function App() {
           />
         )}
 
-        {screen === 'community' && (
-          <CommunityScreen
-            lang={lang}
-            farmerName={farmerName || (lang === 'en' ? 'Farmer' : 'किसान')}
-            locationName={locationName}
-            posts={posts}
-            setPosts={setPosts}
-            onShowToast={showToast}
-          />
-        )}
-
         {screen === 'agrigpt' && (
           <AgriGptScreen
             lang={lang}
+            locationName={locationName}
             initialQuestion={screenMeta.question || ''}
             onBack={goBack}
             onShowToast={showToast}
@@ -558,7 +545,7 @@ export default function App() {
       {screen === 'scanner' && (
         <ScannerScreen
           lang={lang}
-          initialMode={screenMeta.mode || 'disease'}
+          initialMode={screenMeta.mode || 'auto'}
           initialImage={screenMeta.initialImage || ''}
           locationName={locationName}
           onClose={() => goBack()}
@@ -604,12 +591,12 @@ export default function App() {
           screen={screen}
           lang={lang}
           onNavigate={navigate}
-          onScan={() => openScanner('disease')}
+          onScan={() => openScanner('auto')}
         />
       )}
 
       <input ref={homeUploadRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleHomeUpload} />
-      {toast && <div className="ra-toast">{toast}</div>}
+      <Toaster position="top-center" richColors />
     </div>
   );
 }

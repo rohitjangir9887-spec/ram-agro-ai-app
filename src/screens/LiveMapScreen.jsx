@@ -20,7 +20,7 @@ import { computeTurfFieldArea, BIGHA_PRESETS } from '../services/zeroCostApis';
 import { db } from '../db/offlineDb';
 import { PrimaryButton, StatusBadge } from '../components/ui/UiKit';
 
-export default function LiveMapScreen({ lang, coords, initialMeasure = false, onBack, onUseAreaForCalc, onShowToast }) {
+export default function LiveMapScreen({ lang, coords, initialMeasure = false, onBack, onOpenFarms, onUseAreaForCalc, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
   const mapEl = useRef(null);
   const mapRef = useRef(null);
@@ -40,10 +40,30 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
   const [points, setPoints] = useState([]);
   const [plotQr, setPlotQr] = useState(null);
   const [placeQ, setPlaceQ] = useState('');
+  const [gpsAccuracy, setGpsAccuracy] = useState(null);
+  const [gpsError, setGpsError] = useState('');
 
   const measureRef = useRef(measureMode);
   measureRef.current = measureMode;
   const area = computeTurfFieldArea(points, bighaType);
+
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      setGpsError(t('GPS समर्थित नहीं', 'GPS unsupported'));
+      return;
+    }
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        setGpsAccuracy(Math.round(pos.coords.accuracy));
+        setGpsError('');
+      },
+      (err) => {
+        setGpsError(err?.code === 1 ? t('GPS अनुमति अस्वीकृत', 'GPS permission denied') : t('GPS सिग्नल कमज़ोर', 'GPS unavailable'));
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 8000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, []);
 
   useEffect(() => {
     if (!mapEl.current || mapRef.current) return;
@@ -175,6 +195,15 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
           <button onClick={() => setShowAlerts((v) => !v)} className={`btn-reset ra-chip ${showAlerts ? 'active' : ''}`}><Bell size={13} /> {t('अलर्ट', 'Alerts')}</button>
           <button onClick={() => setShowRain((v) => !v)} className={`btn-reset ra-chip ${showRain ? 'active' : ''}`}><CloudRain size={13} /> {t('रडार', 'Rain')}</button>
           <button onClick={() => setShowDealers((v) => !v)} className={`btn-reset ra-chip ${showDealers ? 'active' : ''}`}><Store size={13} /> {t('डीलर', 'Dealers')}</button>
+          {onOpenFarms && (
+            <button onClick={onOpenFarms} className="btn-reset ra-chip">{t('मेरे खेत व डायरी', 'My Farms')}</button>
+          )}
+          {gpsAccuracy != null && (
+            <span className="ra-chip" style={{ background: 'var(--mint-card)', color: 'var(--primary)' }}>GPS ±{gpsAccuracy}m</span>
+          )}
+          {gpsError && (
+            <span className="ra-chip" style={{ background: 'var(--error-bg)', color: 'var(--error)' }}>{gpsError}</span>
+          )}
         </div>
       </div>
 

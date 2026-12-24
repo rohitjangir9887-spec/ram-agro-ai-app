@@ -20,29 +20,35 @@ const SEV = {
   low: { hi: 'हल्का स्तर', en: 'Low', tone: 'info' },
   moderate: { hi: 'मध्यम सावधानी', en: 'Moderate', tone: 'warning' },
   high: { hi: 'गंभीर सावधानी', en: 'High', tone: 'error' },
+  healthy: { hi: 'स्वस्थ फसल', en: 'Healthy', tone: 'success' },
   treated: { hi: 'उपचार हो चुका', en: 'Treated', tone: 'success' },
 };
 
 export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, onScanAgain }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
-  const [tab, setTab] = useState('organic');
+  const [tab, setTab] = useState('natural');
   const [speaking, setSpeaking] = useState(false);
 
   useEffect(() => () => stopSpeaking(), []);
   if (!report) return null;
 
-  const rx = tab === 'chemical' ? report.chemical : report.organic;
+  const rxNatural = report.natural || report.organic;
+  const rxConv = report.conventional || report.chemical;
+  const rx = tab === 'conventional' ? rxConv : rxNatural;
   const sev = SEV[report.severity] || SEV.moderate;
+  const commonName = report.commonName || report.crop || '—';
+  const symptoms = report.symptoms || report.tips || [];
+  const nextSteps = report.nextSteps || report.tips || [];
 
   const toggleAudio = () => {
     if (speaking) { stopSpeaking(); setSpeaking(false); return; }
-    const text = `${report.crop} — ${report.diseaseName}। ${rx?.name || ''} ${rx?.amount || ''} ${rx?.perUnit || ''}। ${t('पुष्टि के लिए कृषि विशेषज्ञ या लेबल देखें।', 'Verify with product label or agri expert.')}`;
+    const text = `${commonName} — ${report.diseaseName}। ${rx?.name || ''} ${rx?.amount || ''} ${rx?.perUnit || ''}।`;
     setSpeaking(true);
     speakHindi(text, lang, () => setSpeaking(false));
   };
 
   const shareReport = () => {
-    const txt = `Ram Agro AI\n${t('फ़सल', 'Crop')}: ${report.crop}\n${t('विषय', 'Issue')}: ${report.diseaseName}\n${t('स्रोत', 'Source')}: ${report.subtitle}\n${rx?.name}: ${rx?.amount} / ${rx?.perUnit}`;
+    const txt = `Ram Agro AI\n${t('पौधा', 'Plant')}: ${commonName} (${report.scientificName || ''})\n${t('समस्या', 'Issue')}: ${report.diseaseName}\n${rx?.name}: ${rx?.amount} / ${rx?.perUnit}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
   };
 
@@ -59,25 +65,29 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
         }
       />
 
-      {/* Image Banner */}
-      <div style={{ position: 'relative', height: 184, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--sage-card)' }}>
+      <div style={{ position: 'relative', height: 190, borderRadius: 14, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--sage-card)' }}>
         {report.imageUrl ? (
           <img src={report.imageUrl} alt={report.diseaseName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         ) : (
           <NaturalLeafSvg />
         )}
-        <div style={{ position: 'absolute', top: 10, left: 10 }}>
+        <div style={{ position: 'absolute', top: 10, left: 10, display: 'flex', gap: 6 }}>
           <StatusBadge tone={sev.tone}>{t(sev.hi, sev.en)}</StatusBadge>
+          {typeof report.confidence === 'number' && (
+            <StatusBadge tone="info">{Math.round(report.confidence)}%</StatusBadge>
+          )}
         </div>
       </div>
 
-      {/* Main Diagnosis Card */}
       <section className="ra-card stack-sm">
         <div className="row-between" style={{ alignItems: 'flex-start', gap: 10 }}>
           <div>
-            <div className="ra-meta">{report.crop}{report.affectedPart ? ` · ${report.affectedPart}` : ''}</div>
-            <h2 style={{ fontSize: 18.5, fontWeight: 700, marginTop: 2 }}>{report.diseaseName}</h2>
-            <p className="ra-card-sub" style={{ marginTop: 3 }}>{report.subtitle}</p>
+            <div className="ra-meta">
+              {commonName}{report.scientificName && report.scientificName !== '—' ? ` · ` : ''}
+              {report.scientificName && report.scientificName !== '—' && <em>{report.scientificName}</em>}
+            </div>
+            <h2 style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{report.diseaseName}</h2>
+            <p className="ra-card-sub" style={{ marginTop: 2 }}>{report.subtitle || report.source}</p>
           </div>
           <AudioControls speaking={speaking} onToggle={toggleAudio} labelListen={t('सुनें', 'Listen')} labelStop={t('रोकें', 'Stop')} />
         </div>
@@ -85,63 +95,56 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
         <div className="ra-card yellow-pale" style={{ padding: '9px 12px', display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <AlertTriangle size={16} color="var(--warning)" style={{ flexShrink: 0, marginTop: 2 }} />
           <span style={{ fontSize: 12, color: 'var(--warning)', lineHeight: 1.45 }}>
-            {t('यह संदर्भ मार्गदर्शन है, पक्का निदान नहीं। दवा डालने से पहले लेबल या नज़दीकी KVK विशेषज्ञ से पुष्टि करें।', 'Reference guidance only, not a confirmed lab diagnosis. Verify with product label or KVK expert.')}
+            {t('यह संदर्भ मार्गदर्शन है — उपयोग से पहले उत्पाद लेबल या नज़दीकी KVK विशेषज्ञ से पुष्टि करें।', 'Reference guidance only — verify with product label or local KVK expert before application.')}
           </span>
         </div>
       </section>
 
-      {/* Organic / Chemical Segmented Tabs */}
+      {symptoms.length > 0 && (
+        <section className="ra-card stack-xs">
+          <h3 className="ra-card-title">{t('लक्षण व अगला कदम', 'Symptoms & Next Steps')}</h3>
+          {nextSteps.map((step, i) => (
+            <div key={i} className="row" style={{ alignItems: 'flex-start', gap: 8, fontSize: 13.5, color: 'var(--text-2)' }}>
+              <CheckCircle2 size={16} color="var(--primary)" style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>{step}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
       <div className="ra-seg">
-        <button className={tab === 'organic' ? 'active' : ''} onClick={() => setTab('organic')}>
-          <span className="row" style={{ justifyContent: 'center', gap: 5 }}><Leaf size={15} /> {t('जैविक / रोकथाम', 'Organic')}</span>
+        <button className={tab === 'natural' ? 'active' : ''} onClick={() => setTab('natural')}>
+          <span className="row" style={{ justifyContent: 'center', gap: 5 }}><Leaf size={15} /> {t('प्राकृतिक उपाय', 'Natural')}</span>
         </button>
-        <button className={tab === 'chemical' ? 'active' : ''} onClick={() => setTab('chemical')}>
-          <span className="row" style={{ justifyContent: 'center', gap: 5 }}><FlaskConical size={15} /> {t('रासायनिक संदर्भ', 'Chemical Ref.')}</span>
+        <button className={tab === 'conventional' ? 'active' : ''} onClick={() => setTab('conventional')}>
+          <span className="row" style={{ justifyContent: 'center', gap: 5 }}><FlaskConical size={15} /> {t('रासायनिक संदर्भ', 'Conventional')}</span>
         </button>
       </div>
 
       {rx && (
-        <section className={`ra-card ${tab === 'organic' ? 'mint' : ''} stack-sm`}>
+        <section className={`ra-card ${tab === 'natural' ? 'mint' : ''} stack-sm`}>
           <div className="row" style={{ gap: 10 }}>
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 99,
-                background: tab === 'organic' ? 'var(--surface)' : 'var(--sky-card)',
-                color: tab === 'organic' ? 'var(--primary)' : 'var(--info)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              {tab === 'organic' ? <Leaf size={18} /> : <FlaskConical size={18} />}
+            <div style={{ width: 38, height: 38, borderRadius: 99, background: tab === 'natural' ? 'var(--surface)' : 'var(--sky-card)', color: tab === 'natural' ? 'var(--primary)' : 'var(--info)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              {tab === 'natural' ? <Leaf size={18} /> : <FlaskConical size={18} />}
             </div>
             <div>
-              <div className="ra-meta">{rx.type}</div>
+              <div className="ra-meta">{rx.type || (tab === 'natural' ? t('प्राकृतिक', 'Natural') : t('रासायनिक', 'Conventional'))}</div>
               <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 1 }}>{rx.name}</div>
             </div>
           </div>
           <div className="grid-3" style={{ textAlign: 'center' }}>
             <div className="ra-card" style={{ padding: 10, borderRadius: 14 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 99, background: 'var(--green-tint)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 5px' }}>
-                <Droplets size={14} />
-              </div>
+              <div style={{ width: 28, height: 28, borderRadius: 99, background: 'var(--green-tint)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 5px' }}><Droplets size={14} /></div>
               <div className="tabular" style={{ fontSize: 13.5, fontWeight: 700 }}>{rx.amount || '—'}</div>
               <div className="ra-meta" style={{ fontSize: 11 }}>{rx.perUnit || ''}</div>
             </div>
             <div className="ra-card" style={{ padding: 10, borderRadius: 14 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 99, background: 'var(--sky-card)', color: 'var(--info)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 5px' }}>
-                <Clock size={14} />
-              </div>
+              <div style={{ width: 28, height: 28, borderRadius: 99, background: 'var(--sky-card)', color: 'var(--info)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 5px' }}><Clock size={14} /></div>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{rx.timing || '—'}</div>
               <div className="ra-meta" style={{ fontSize: 11 }}>{t('समय', 'Timing')}</div>
             </div>
             <div className="ra-card" style={{ padding: 10, borderRadius: 14 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 99, background: 'var(--yellow-card)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 5px' }}>
-                <Calendar size={14} />
-              </div>
+              <div style={{ width: 28, height: 28, borderRadius: 99, background: 'var(--yellow-card)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 5px' }}><Calendar size={14} /></div>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{rx.repeat || '—'}</div>
               <div className="ra-meta" style={{ fontSize: 11 }}>{t('अंतराल', 'Interval')}</div>
             </div>
@@ -149,23 +152,13 @@ export default function ReportScreen({ lang, report, onBack, onSave, onAskGpt, o
         </section>
       )}
 
-      {/* Prevention Tips */}
-      {(report.tips || []).length > 0 && (
-        <section className="ra-card stack-xs">
-          <h3 className="ra-card-title">{t('बचाव व देखभाल', 'Prevention & Care')}</h3>
-          {report.tips.map((tip, i) => (
-            <div key={i} className="row" style={{ alignItems: 'flex-start', gap: 8, fontSize: 13.5, color: 'var(--text-2)', paddingTop: 3 }}>
-              <CheckCircle2 size={16} color="var(--primary)" style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>{tip}</span>
-            </div>
-          ))}
-        </section>
+      {(report.citations || []).length > 0 && (
+        <div className="ra-meta">{t('संदर्भ:', 'Sources:')} {report.citations.join(' · ')}</div>
       )}
 
-      {/* Actions */}
       <div className="grid-2">
         <PrimaryButton variant="soft" onClick={() => onAskGpt(report.diseaseName)}>
-          <MessageSquare size={16} /> {t('FAQ में पूछें', 'Ask FAQ')}
+          <MessageSquare size={16} /> {t('AI से पूछें', 'Ask AI')}
         </PrimaryButton>
         <PrimaryButton onClick={() => onSave(report)}>
           <Bookmark size={16} /> {t('सेव करें', 'Save Report')}

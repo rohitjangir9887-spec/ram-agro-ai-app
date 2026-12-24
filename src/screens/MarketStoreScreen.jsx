@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Phone, ExternalLink, Heart, ArrowUpDown, MapPin, User } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { AppHeader, SearchBar, StatusBadge, EmptyState, BottomSheet } from '../components/ui/UiKit';
 import { FertilizerBagIcon, LeafDiseaseIcon, WheatIcon } from '../components/AgriIcons';
 
@@ -123,39 +124,40 @@ export default function MarketStoreScreen({
           </div>
 
           {filteredMandi.length > 0 && (() => {
-            const top = filteredMandi.slice(0, 5);
-            const maxP = Math.max(...top.map((x) => x.price), 1);
+            const chartData = filteredMandi.slice(0, 6).map((item) => ({
+              name: item.commodity.split(' ')[0].slice(0, 8),
+              price: item.price,
+            }));
             return (
               <div className="ra-card stack-xs" style={{ padding: 12 }}>
                 <div className="row-between">
                   <span style={{ fontSize: 12.5, fontWeight: 600 }}>{t('भाव तुलना (₹/क्विंटल)', 'Price Comparison (₹/Q)')}</span>
-                  <span className="ra-meta">{t('शीर्ष 5 फ़सलें', 'Top 5 crops')}</span>
+                  <span className="ra-meta">{t('शीर्ष फ़सलें', 'Top crops')}</span>
                 </div>
-                <svg viewBox="0 0 320 74" style={{ width: '100%', height: 68 }} aria-label="Mandi price bar chart">
-                  {top.map((item, idx) => {
-                    const barH = Math.max(10, Math.round((item.price / maxP) * 42));
-                    const x = 10 + idx * 62;
-                    const y = 52 - barH;
-                    const color = item.change > 0 ? '#00875A' : item.change < 0 ? '#DC2626' : '#6B7280';
-                    return (
-                      <g key={item.id}>
-                        <rect x={x} y={y} width="42" height={barH} rx="6" fill={color} opacity="0.88" />
-                        <text x={x + 21} y={y - 3} textAnchor="middle" fontSize="9" fontWeight="700" fill="currentColor">
-                          ₹{item.price}
-                        </text>
-                        <text x={x + 21} y="67" textAnchor="middle" fontSize="9" fill="#6B7280">
-                          {item.commodity.split(' ')[0].slice(0, 6)}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
+                <div style={{ width: '100%', height: 150 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(v) => [`₹${v}/Q`, t('भाव', 'Price')]} />
+                      <Bar dataKey="price" fill="#176B45" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             );
           })()}
 
           {filteredMandi.length === 0 ? (
-            <EmptyState title={t('कोई भाव नहीं मिला', 'No matching mandi rates')} />
+            <EmptyState
+              title={mandiItems.length === 0 ? t('लाइव मंडी भाव अभी उपलब्ध नहीं', 'Live mandi rates unavailable') : t('कोई भाव नहीं मिला', 'No matching mandi rates')}
+              subtitle={mandiItems.length === 0 ? t('लाइव डेटा के लिए AGMARKNET API कुंजी सेट करें या e-NAM पोर्टल देखें।', 'Configure AGMARKNET API key on server or check official e-NAM portal.') : undefined}
+              action={
+                <a href="https://www.enam.gov.in/web/dashboard/live_price" target="_blank" rel="noreferrer" className="ra-btn secondary compact" style={{ textDecoration: 'none' }}>
+                  <ExternalLink size={14} /> {t('e-NAM लाइव भाव देखें', 'Open e-NAM Live Prices')}
+                </a>
+              }
+            />
           ) : (
             <div className="ra-card" style={{ padding: '2px 14px' }}>
               {filteredMandi.map((m) => {

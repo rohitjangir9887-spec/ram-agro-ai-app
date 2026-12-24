@@ -24,17 +24,9 @@ export const OUTBREAK_ALERTS = [
   { id: 'o3', name: 'अगेती झुलसा · टमाटर', village: 'बगरू', dist: '18 किमी', severity: 'Low', lat: 26.814, lng: 75.552 },
 ];
 
-// Fallback local copies so APK works 100% offline before backend URL is configured
-export const OFFLINE_MANDI = [
-  { id: 'm1', commodity: 'खीरा मध्यम', market: 'सीकर', date: '23 दिसंबर', price: 1450, change: 0.0, unit: 'Q' },
-  { id: 'm2', commodity: 'टमाटर देसी', market: 'सीकर', date: '23 दिसंबर', price: 800, change: 0.0, unit: 'Q' },
-  { id: 'm3', commodity: 'गेहूँ मध्यम', market: 'सीकर', date: '22 दिसंबर', price: 2680, change: 0.76, unit: 'Q' },
-  { id: 'm4', commodity: 'सरसों (पीली)', market: 'जयपुर', date: '23 दिसंबर', price: 5620, change: 1.42, unit: 'Q' },
-  { id: 'm5', commodity: 'प्याज़ लाल', market: 'सीकर', date: '23 दिसंबर', price: 1850, change: -1.15, unit: 'Q' },
-  { id: 'm6', commodity: 'बाजरा देसी', market: 'जयपुर', date: '23 दिसंबर', price: 2420, change: 0.45, unit: 'Q' },
-  { id: 'm7', commodity: 'चना देसी', market: 'चोमू', date: '22 दिसंबर', price: 6150, change: 0.92, unit: 'Q' },
-  { id: 'm8', commodity: 'लहसुन', market: 'कोटा', date: '23 दिसंबर', price: 11200, change: 2.1, unit: 'Q' },
-];
+// Real-data-only policy: Mandi rates are fetched live from AGMARKNET (data.gov.in) when configured;
+// no fabricated mandi prices, sample reports, or fake community posts are seeded.
+export const OFFLINE_MANDI = [];
 
 export const OFFLINE_PRODUCTS = [
   { id: 'p1', category: 'insecticide', categoryHi: 'कीटनाशक', name: 'Clorentis (Chlorantraniliprole 18.5% SC)', brand: 'KRISHIGIRI', mrp: 460, price: 271, discount: 41, sizes: 11, color: '#EDE9FE', accent: '#6D28D9', dose: '6 ml / 15L' },
@@ -53,17 +45,67 @@ export const OFFLINE_DEALERS = [
 ];
 
 export const OFFLINE_SCHEMES = [
-  { id: 's1', name: 'PM-KISAN सम्मान निधि', benefit: '₹6,000 / वर्ष', desc: 'छोटे व सीमांत किसानों को सीधे खाते में 3 किस्तें।', status: 'आवेदन खुला', url: 'https://pmkisan.gov.in' },
-  { id: 's2', name: 'प्रधानमंत्री फसल बीमा योजना (PMFBY)', benefit: 'फसल नुकसान कवर', desc: 'ओलावृष्टि, सूखा, बाढ़ व रोग से सुरक्षा।', status: 'रबी पंजीयन', url: 'https://pmfby.gov.in' },
-  { id: 's3', name: 'किसान क्रेडिट कार्ड (KCC)', benefit: '4% ब्याज ऋण', desc: 'बीज, खाद व कृषि कार्य के लिए सस्ता ऋण।', status: 'बैंक / CSC', url: 'https://myscheme.gov.in' },
-  { id: 's4', name: 'मृदा स्वास्थ्य कार्ड', benefit: 'मुफ़्त मिट्टी जाँच', desc: 'खेत की मिट्टी में N-P-K की सही मात्रा जानें।', status: '100% मुफ़्त', url: 'https://soilhealth.dac.gov.in' },
-  { id: 's5', name: 'राज किसान साथी (राजस्थान)', benefit: 'ड्रिप / तारबंदी सब्सिडी', desc: 'ऑनलाइन कृषि अनुदान पोर्टल।', status: 'राजस्थान विशेष', url: 'https://rajkisan.rajasthan.gov.in' },
+  {
+    id: 's1',
+    name: 'PM-KISAN सम्मान निधि',
+    benefit: '₹6,000 / वर्ष (3 किस्तें)',
+    desc: 'छोटे व सीमांत किसान परिवारों को सीधे बैंक खाते में ₹2,000 की 3 वार्षिक किस्तें।',
+    eligibility: 'खेती योग्य भूमि वाले सभी पात्र भारतीय किसान परिवार (e-KYC अनिवार्य)।',
+    documents: ['आधार कार्ड', 'भूमि खतौनी/जमाबंदी', 'आधार लिंक्ड बैंक खाता', 'मोबाइल नंबर'],
+    howToApply: 'pmkisan.gov.in पर Farmer Corner -> New Farmer Registration या नज़दीकी CSC केंद्र से आवेदन करें।',
+    status: 'आवेदन खुला',
+    url: 'https://pmkisan.gov.in',
+  },
+  {
+    id: 's2',
+    name: 'प्रधानमंत्री फसल बीमा योजना (PMFBY)',
+    benefit: 'प्राकृतिक आपदा फसल नुकसान कवर',
+    desc: 'ओलावृष्टि, सूखा, बाढ़, कीट व रोग से फसल नुकसान पर बीमा दावा सुरक्षा।',
+    eligibility: 'ऋणी व गैर-ऋणी किसान (बटाईदार/काश्तकार सहित) अधिसूचित फसलों के लिए।',
+    documents: ['आधार कार्ड', 'बैंक पासबुक', 'भूमि अभिलेख / बटाई प्रमाण', 'बुवाई प्रमाण पत्र'],
+    howToApply: 'pmfby.gov.in पोर्टल, CSC केंद्र या संबंधित बैंक शाखा के माध्यम से कट-ऑफ तिथि से पहले पंजीकरण करें।',
+    status: 'सीज़न पंजीयन',
+    url: 'https://pmfby.gov.in',
+  },
+  {
+    id: 's3',
+    name: 'किसान क्रेडिट कार्ड (KCC)',
+    benefit: '4% प्रभावी ब्याज दर (समय पर भुगतान पर)',
+    desc: 'बीज, खाद, कीटनाशक व कृषि यंत्रों के लिए कम ब्याज पर अल्पकालिक कृषि ऋण।',
+    eligibility: 'स्वयं की भूमि पर खेती करने वाले किसान, पट्टेदार, पशुपालक व मत्स्य पालक।',
+    documents: ['आधार कार्ड व पैन कार्ड', 'भूमि खतौनी', 'पासपोर्ट फ़ोटो', 'बैंक आवेदन फ़ॉर्म'],
+    howToApply: 'नज़दीकी राष्ट्रीयकृत/ग्रामीण/सहकारी बैंक या CSC / myscheme.gov.in के माध्यम से आवेदन करें।',
+    status: 'बैंक / CSC',
+    url: 'https://www.myscheme.gov.in',
+  },
+  {
+    id: 's4',
+    name: 'मृदा स्वास्थ्य कार्ड (Soil Health Card)',
+    benefit: '100% मुफ़्त मिट्टी जाँच रिपोर्ट',
+    desc: 'खेत की मिट्टी में N-P-K, pH व सूक्ष्म पोषक तत्वों की जाँच व फसल-वार खाद अनुशंसा।',
+    eligibility: 'देश के सभी किसान अपने प्रत्येक खेत के लिए हर 2 वर्ष में मुफ़्त जाँच करा सकते हैं।',
+    documents: ['आधार कार्ड', 'खेत का खसरा/सर्वे नंबर', 'मिट्टी का नमूना'],
+    howToApply: 'नज़दीकी कृषि विज्ञान केंद्र (KVK) या ब्लॉक कृषि कार्यालय में मिट्टी नमूना जमा करें।',
+    status: '100% मुफ़्त',
+    url: 'https://soilhealth.dac.gov.in',
+  },
+  {
+    id: 's5',
+    name: 'राज किसान साथी (राजस्थान)',
+    benefit: 'ड्रिप सिंचाई, पाइपलाइन व तारबंदी सब्सिडी',
+    desc: 'राजस्थान के किसानों के लिए कृषि यंत्र, सौर पंप व सिंचाई अनुदान का एकीकृत पोर्टल।',
+    eligibility: 'राजस्थान के जन आधार कार्ड धारक कृषक (न्यूनतम भूमि मानदंड योजना अनुसार)।',
+    documents: ['जन आधार कार्ड', 'आधार कार्ड', 'जमाबंदी व नक्शा ट्रेस', 'कोटेशन बिल'],
+    howToApply: 'SSO ID द्वारा rajkisan.rajasthan.gov.in या ई-मित्र केंद्र से ऑनलाइन आवेदन करें।',
+    status: 'राजस्थान विशेष',
+    url: 'https://rajkisan.rajasthan.gov.in',
+  },
 ];
 
 export const OFFLINE_ARTICLES = [
-  { id: 'a1', tag: 'ताज़ा सलाह', title: 'गेहूँ में पीला रतुआ से बचाव का सही समय', readTime: '3 मिनट', summary: 'ओस और 10–18°C तापमान में पीला रतुआ फैलता है; लक्षण दिखते ही प्रोपिकोनाज़ोल का हल्का छिड़काव करें।' },
-  { id: 'a2', tag: 'मौसम समाचार', title: 'सुबह 7–10 बजे छिड़काव सबसे असरदार', readTime: '2 मिनट', summary: 'कम हवा (<10 km/h) में दवा पत्तियों पर अच्छे से लगती है और उड़ती नहीं।' },
-  { id: 'a3', tag: 'जैविक खेती', title: 'घर पर नीम तेल व जीवामृत बनाएँ', readTime: '4 मिनट', summary: 'दवा खर्च 40% तक कम करने के लिए हर 15 दिन में जैविक अर्क छिड़कें।' },
+  { id: 'a1', tag: 'ICAR सलाह', title: 'गेहूँ में पीला रतुआ से बचाव का सही समय', readTime: '3 मिनट', summary: 'ओस और 10–18°C तापमान में पीला रतुआ फैलता है; लक्षण दिखते ही प्रोपिकोनाज़ोल का हल्का छिड़काव करें।' },
+  { id: 'a2', tag: 'स्प्रे गाइड', title: 'सुबह 7–10 बजे छिड़काव सबसे असरदार', readTime: '2 मिनट', summary: 'कम हवा (<10 km/h) में दवा पत्तियों पर अच्छे से लगती है और उड़ती नहीं।' },
+  { id: 'a3', tag: 'प्राकृतिक खेती', title: 'जीवामृत व नीमास्त्र से लागत घटाएँ', readTime: '4 मिनट', summary: 'देसी आदानों के नियमित प्रयोग से मिट्टी की जैविक उर्वरता बढ़ती है और रासायनिक खर्च कम होता है।' },
 ];
 
 export const OFFLINE_SCAN_TEMPLATES = {
@@ -153,24 +195,5 @@ export const CROP_DISEASE_GUIDES = {
   },
 };
 
-export const OFFLINE_INITIAL_REPORTS = [
-  { id: 'rep_1', ...OFFLINE_SCAN_TEMPLATES.disease, crop: 'टमाटर', severity: 'treated', location: 'सीकर, राजस्थान', createdAt: new Date(Date.now() - 86400000 * 3).toISOString() },
-  { id: 'rep_2', crop: 'गेहूँ', category: 'disease', diseaseName: 'पीला रतुआ (Yellow Rust)', subtitle: 'नमूना संदर्भ रिपोर्ट (पुष्टि ज़रूरी)', severity: 'moderate', chemical: { name: 'प्रोपिकोनाज़ोल 25% EC', type: 'कवकनाशी', amount: '15 ml', perUnit: '15L टंकी', timing: '6–9 सुबह', repeat: '12 दिन' }, organic: { name: 'नीम तेल + खट्टी छाछ', type: 'जैविक उपाय', amount: '50 ml', perUnit: '15L टंकी', timing: 'शाम 5 बजे', repeat: '7 दिन' }, tips: ['प्रभावित हिस्से पर तुरंत छिड़काव करें', 'अधिक यूरिया न डालें', 'आस-पास का खेत भी जाँचें'], location: 'सांगानेर, जयपुर', createdAt: new Date(Date.now() - 14400000).toISOString() },
-];
-
-export const OFFLINE_INITIAL_POSTS = [
-  {
-    id: 'c1', author: 'महेश चौधरी', village: 'सीकर, राजस्थान', crop: 'गेहूँ',
-    title: 'मेरी गेहूँ की पत्तियाँ नीचे से पीली पड़ रही हैं, क्या यूरिया डालूँ?',
-    body: 'बुवाई को 32 दिन हुए हैं, पहली सिंचाई के बाद पीलापन दिख रहा है।',
-    likes: 14, createdAt: new Date(Date.now() - 18000000).toISOString(),
-    replies: [{ id: 'r1', author: 'कृषि मित्र सुरेश', text: 'ज़्यादा नमी या जिंक की कमी हो सकती है। नैनो यूरिया + जिंक का हल्का स्प्रे करें।' }],
-  },
-  {
-    id: 'c2', author: 'राजेन्द्र मीणा', village: 'चोमू, जयपुर', crop: 'सरसों',
-    title: 'सरसों में माहू (Aphids) के लिए सबसे बढ़िया जैविक तरीका?',
-    body: 'फूल अवस्था है इसलिए तेज़ केमिकल से बचना चाहता हूँ।',
-    likes: 21, createdAt: new Date(Date.now() - 64800000).toISOString(),
-    replies: [{ id: 'r2', author: 'राम एग्रो विशेषज्ञ', text: 'शाम 5 बजे के बाद नीम तेल (50 ml / 15L) का छिड़काव करें।' }],
-  },
-];
+export const OFFLINE_INITIAL_REPORTS = [];
+export const OFFLINE_INITIAL_POSTS = [];

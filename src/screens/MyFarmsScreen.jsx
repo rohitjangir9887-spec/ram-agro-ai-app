@@ -19,9 +19,41 @@ export default function MyFarmsScreen({ lang, farms, setFarms, onBack, onOpenMap
   const [activity, setActivity] = useState('सिंचाई (Irrigation)');
   const [diaryNote, setDiaryNote] = useState('');
 
+  // Harvest & Irrigation reminder state
+  const [harvests, setHarvests] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ram_agro_harvests') || '[]'); } catch { return []; }
+  });
+  const [harvestQty, setHarvestQty] = useState('');
+  const [harvestNote, setHarvestNote] = useState('');
+  const [irrigationRemind, setIrrigationRemind] = useState(() => localStorage.getItem('ram_agro_irrig_remind') === '1');
+
   useEffect(() => {
     db.diary.orderBy('id').reverse().toArray().then(setDiary).catch(() => {});
   }, []);
+
+  const toggleIrrigationRemind = () => {
+    const next = !irrigationRemind;
+    setIrrigationRemind(next);
+    localStorage.setItem('ram_agro_irrig_remind', next ? '1' : '0');
+    onShowToast(next ? t('सिंचाई रिमाइंडर चालू', 'Irrigation reminder enabled') : t('सिंचाई रिमाइंडर बंद', 'Irrigation reminder off'));
+  };
+
+  const addHarvest = () => {
+    if (!harvestQty.trim()) return;
+    const entry = {
+      id: Date.now(),
+      crop: farms[0]?.crop || crop,
+      qty: harvestQty.trim(),
+      note: harvestNote.trim(),
+      date: new Date().toISOString().slice(0, 10),
+    };
+    const next = [entry, ...harvests];
+    setHarvests(next);
+    localStorage.setItem('ram_agro_harvests', JSON.stringify(next));
+    setHarvestQty('');
+    setHarvestNote('');
+    onShowToast(t('कटाई रिकॉर्ड सेव हुआ', 'Harvest record saved'));
+  };
 
   const addFarm = async () => {
     const cleanName = name.trim() || `${t('मेरा खेत', 'My Farm')} ${farms.length + 1}`;
@@ -85,10 +117,16 @@ export default function MyFarmsScreen({ lang, farms, setFarms, onBack, onOpenMap
 
       <div className="ra-tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'farms'} onClick={() => setTab('farms')} className={`ra-tab ${tab === 'farms' ? 'active' : ''}`}>
-          {t('मेरे खेत', 'My Farms')} ({farms.length})
+          {t('खेत', 'Farms')} ({farms.length})
+        </button>
+        <button role="tab" aria-selected={tab === 'calendar'} onClick={() => setTab('calendar')} className={`ra-tab ${tab === 'calendar' ? 'active' : ''}`}>
+          {t('कैलेंडर', 'Calendar')}
+        </button>
+        <button role="tab" aria-selected={tab === 'harvest'} onClick={() => setTab('harvest')} className={`ra-tab ${tab === 'harvest' ? 'active' : ''}`}>
+          {t('कटाई', 'Harvest')}
         </button>
         <button role="tab" aria-selected={tab === 'diary'} onClick={() => setTab('diary')} className={`ra-tab ${tab === 'diary' ? 'active' : ''}`}>
-          {t('खेत डायरी', 'Farm Diary')} ({diary.length})
+          {t('डायरी', 'Diary')}
         </button>
       </div>
 
@@ -167,6 +205,61 @@ export default function MyFarmsScreen({ lang, farms, setFarms, onBack, onOpenMap
             </div>
           )}
         </>
+      )}
+
+      {tab === 'calendar' && (
+        <div className="stack-sm">
+          <section className="ra-card mint row-between" style={{ padding: 14 }}>
+            <div>
+              <div className="ra-card-title">{t('सिंचाई रिमाइंडर', 'Irrigation Reminder')}</div>
+              <div className="ra-meta">{t('मिट्टी नमी व बुवाई दिवस अनुसार', 'Based on sowing day & soil moisture')}</div>
+            </div>
+            <button onClick={toggleIrrigationRemind} className={`btn-reset ra-chip ${irrigationRemind ? 'active' : ''}`}>
+              {irrigationRemind ? t('चालू', 'ON') : t('बंद', 'OFF')}
+            </button>
+          </section>
+          <section className="ra-card stack-xs">
+            <div className="ra-card-title">{t('फ़सल विकास कैलेंडर', 'Crop Growth Calendar')}</div>
+            {[
+              { stage: t('बुवाई व अंकुरण (0-15 दिन)', 'Sowing & Germination (0-15d)'), tip: t('बीजामृत उपचार व हल्की नमी रखें।', 'Use Beejamrit treatment & light moisture.') },
+              { stage: t('वानस्पतिक वृद्धि (16-45 दिन)', 'Vegetative Stage (16-45d)'), tip: t('जीवामृत या संतुलित नाइट्रोजन व पहली सिंचाई (CRI ~21 दिन)।', 'Apply Jeevamrit / balanced N & first irrigation (~21d).') },
+              { stage: t('फूल व बाली बनना (46-85 दिन)', 'Flowering & Heading (46-85d)'), tip: t('कीट-रोग निगरानी व नीमास्त्र/पोटाश आवश्यकता अनुसार।', 'Pest monitoring; Neemastra / potash as needed.') },
+              { stage: t('पकना व कटाई (86-120+ दिन)', 'Maturity & Harvest (86-120+d)'), tip: t('कटाई से 10 दिन पहले सिंचाई बंद करें।', 'Stop irrigation 10 days before harvest.') },
+            ].map((s, idx) => (
+              <div key={idx} style={{ padding: '8px 0', borderTop: idx ? '1px solid var(--divider)' : 'none' }}>
+                <div style={{ fontSize: 13.5, fontWeight: 600 }}>{s.stage}</div>
+                <div className="ra-meta">{s.tip}</div>
+              </div>
+            ))}
+          </section>
+        </div>
+      )}
+
+      {tab === 'harvest' && (
+        <div className="stack-sm">
+          <section className="ra-card mint stack-xs">
+            <div className="ra-card-title">{t('कटाई रिकॉर्ड जोड़ें', 'Log Harvest Record')}</div>
+            <input className="ra-input" placeholder={t('उपज मात्रा (जैसे 18 क्विंटल)', 'Yield quantity (e.g. 18 Quintal)')} value={harvestQty} onChange={(e) => setHarvestQty(e.target.value)} />
+            <input className="ra-input" placeholder={t('मंडी/नोट्स (वैकल्पिक)', 'Mandi / notes (optional)')} value={harvestNote} onChange={(e) => setHarvestNote(e.target.value)} />
+            <PrimaryButton compact onClick={addHarvest}>{t('कटाई सेव करें', 'Save Harvest')}</PrimaryButton>
+          </section>
+          {harvests.length === 0 ? (
+            <EmptyState title={t('कोई कटाई रिकॉर्ड नहीं', 'No harvest records yet')} />
+          ) : (
+            <div className="stack-xs">
+              {harvests.map((h) => (
+                <div key={h.id} className="ra-card row-between" style={{ padding: 12 }}>
+                  <div>
+                    <div className="ra-card-title" style={{ fontSize: 14 }}>{h.crop} · {h.qty}</div>
+                    {h.note && <div className="ra-card-sub">{h.note}</div>}
+                    <div className="ra-meta">{h.date}</div>
+                  </div>
+                  <StatusBadge tone="success">{t('कटाई', 'Harvested')}</StatusBadge>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {tab === 'diary' && (

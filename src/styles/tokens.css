@@ -1,147 +1,136 @@
 /* ==========================================================================
-   Ram Agro AI v3.0 — Plantix / Agripilot / Material Design 3 Tokens
-   Pure White (#FFFFFF) + Emerald (#00875A) + Dark Green (#064E3B) + Mint (#E9F8F0)
+   Ram Agro AI — Native 2D Android Design Tokens
+   Primary: #176B45 | Light BG: #F7F9F7 | Card: #FFFFFF | Text: #17211B
+   Dark BG: #101713 | Supports Light, Dark, and System Default
    ========================================================================== */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
 
-  /* Core Surfaces */
-  --bg: #FFFFFF;
+  --bg: #F7F9F7;
   --surface: #FFFFFF;
-  --surface-2: #F6F8F7;
-  --cream: #F6F8F7;
+  --surface-2: #EFF3F0;
+  --cream: #EFF3F0;
 
-  /* Typography */
-  --text: #171717;
-  --text-2: #4B5563;
-  --text-muted: #6B7280;
+  --text: #17211B;
+  --text-2: #46544B;
+  --text-muted: #647369;
 
-  /* Primary Emerald Greens */
-  --primary: #00875A;
-  --primary-dark: #064E3B;
-  --active-green: #00875A;
-  --green-tint: #E9F8F0;
-  --sage-card: #E9F8F0;
-  --mint-card: #E9F8F0;
-  --pistachio-card: #ECFDF5;
+  --primary: #176B45;
+  --primary-dark: #0F4D31;
+  --active-green: #176B45;
+  --green-tint: #E6F3EC;
+  --sage-card: #E6F3EC;
+  --mint-card: #E6F3EC;
+  --pistachio-card: #ECF6F0;
 
-  /* Clean Accent Surfaces */
   --weather-yellow: #FEF3C7;
-  --yellow-card: #FEF9E7;
+  --yellow-card: #FFF9E6;
   --yellow-pale: #FFFBEB;
-  --sand: #F4F6F8;
-  --beige: #F4F6F8;
+  --sand: #EFF3F0;
+  --beige: #EFF3F0;
 
-  /* Sky & Info */
   --sky-card: #EAF4FF;
   --blue-soft: #E0F2FE;
-  --info: #0369A1;
-  --peach: #FFF1E6;
+  --info: #1D5D9B;
+  --peach: #FFF3E8;
 
-  /* Action Button */
-  --btn-dark: #064E3B;
+  --btn-dark: #17211B;
   --btn-dark-fg: #FFFFFF;
 
-  /* Subtle Hairlines */
-  --border: #E5E7EB;
-  --divider: #F1F5F9;
+  --border: #E1E7E3;
+  --divider: #EAEFED;
 
-  /* Semantic Status */
-  --success: #00875A;
-  --success-bg: #E9F8F0;
-  --warning: #B45309;
+  --success: #176B45;
+  --success-bg: #E6F3EC;
+  --warning: #9A5B00;
   --warning-bg: #FEF3C7;
-  --error: #DC2626;
+  --error: #B91C1C;
   --error-bg: #FEE2E2;
 
-  /* Mandi Price Direction */
-  --price-up: #00875A;
-  --price-down: #DC2626;
-  --price-flat: #6B7280;
+  --price-up: #176B45;
+  --price-down: #B91C1C;
+  --price-flat: #647369;
 
-  /* Weather State Cards */
   --wx-clear-bg: #EAF4FF;
-  --wx-clear-border: #D0E6FF;
-  --wx-sunny-bg: #FFFBEB;
-  --wx-sunny-border: #FDE68A;
-  --wx-cloudy-bg: #F1F5F9;
-  --wx-cloudy-border: #E2E8F0;
+  --wx-clear-border: #D2E5F9;
+  --wx-sunny-bg: #FFF9E6;
+  --wx-sunny-border: #F5E2A8;
+  --wx-cloudy-bg: #EDF2F4;
+  --wx-cloudy-border: #DCE4E8;
   --wx-rain-bg: #E0F2FE;
   --wx-rain-border: #BAE6FD;
-  --wx-night-bg: #0F2922;
-  --wx-night-fg: #F8FAFC;
+  --wx-night-bg: #12241B;
+  --wx-night-fg: #F3F7F4;
 
-  /* Material 3 Elevation */
-  --shadow-subtle: 0 2px 10px rgba(15, 23, 42, 0.05);
-  --shadow-sheet: 0 -6px 24px rgba(15, 23, 42, 0.12);
+  --shadow-subtle: 0 1px 4px rgba(23, 33, 27, 0.04);
+  --shadow-sheet: 0 -4px 18px rgba(23, 33, 27, 0.1);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0D1411;
-  --surface: #141E19;
-  --surface-2: #1B2721;
-  --cream: #17211C;
+  --bg: #101713;
+  --surface: #17211B;
+  --surface-2: #1E2B23;
+  --cream: #1A251E;
 
-  --text: #F1F5F9;
-  --text-2: #CBD5E1;
-  --text-muted: #94A3B8;
+  --text: #F2F6F3;
+  --text-2: #C2CEC6;
+  --text-muted: #97A79D;
 
-  --primary: #34D399;
-  --primary-dark: #10B981;
-  --active-green: #34D399;
-  --green-tint: #132D23;
-  --sage-card: #132D23;
-  --mint-card: #132D23;
-  --pistachio-card: #153126;
+  --primary: #4ADE80;
+  --primary-dark: #22C55E;
+  --active-green: #4ADE80;
+  --green-tint: #183426;
+  --sage-card: #183426;
+  --mint-card: #183426;
+  --pistachio-card: #1A3728;
 
   --weather-yellow: #423615;
   --yellow-card: #2A2412;
   --yellow-pale: #241F10;
-  --sand: #1B2420;
-  --beige: #1B2420;
+  --sand: #1E2B23;
+  --beige: #1E2B23;
 
-  --sky-card: #15283B;
+  --sky-card: #162A3D;
   --blue-soft: #132536;
   --info: #7DD3FC;
   --peach: #2E2118;
 
-  --btn-dark: #34D399;
-  --btn-dark-fg: #06281E;
+  --btn-dark: #4ADE80;
+  --btn-dark-fg: #0D2016;
 
-  --border: #24332C;
-  --divider: #1D2A24;
+  --border: #26362D;
+  --divider: #202E26;
 
-  --success: #34D399;
-  --success-bg: #123125;
+  --success: #4ADE80;
+  --success-bg: #153123;
   --warning: #FBBF24;
   --warning-bg: #362910;
   --error: #F87171;
   --error-bg: #3B1A1A;
 
-  --price-up: #34D399;
+  --price-up: #4ADE80;
   --price-down: #F87171;
-  --price-flat: #94A3B8;
+  --price-flat: #97A79D;
 
-  --wx-clear-bg: #15283B;
-  --wx-clear-border: #1E3A54;
+  --wx-clear-bg: #162A3D;
+  --wx-clear-border: #223F5B;
   --wx-sunny-bg: #2B2512;
   --wx-sunny-border: #423819;
   --wx-cloudy-bg: #1B242A;
   --wx-cloudy-border: #27343D;
   --wx-rain-bg: #132536;
   --wx-rain-border: #1C374F;
-  --wx-night-bg: #091310;
-  --wx-night-fg: #F1F5F9;
+  --wx-night-bg: #0A110E;
+  --wx-night-fg: #F2F6F3;
 
-  --shadow-subtle: 0 2px 12px rgba(0, 0, 0, 0.28);
-  --shadow-sheet: 0 -6px 24px rgba(0, 0, 0, 0.48);
+  --shadow-subtle: 0 1px 6px rgba(0, 0, 0, 0.25);
+  --shadow-sheet: 0 -4px 20px rgba(0, 0, 0, 0.45);
 }
 
-/* Shared Geometry & Spacing Tokens */
 :root {
   --font-sans: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
   --space-1: 4px;

@@ -38,7 +38,7 @@ import {
 import { Sprout, Map as MapIcon, Sparkles } from 'lucide-react';
 import { SectionHeader, StatusBadge, AudioControls } from '../components/ui/UiKit';
 import { buildHonestWeatherSummary } from '../services/zeroCostApis';
-import { speakHindi, stopSpeaking, getNimConfig } from '../services/api';
+import { speakHindi, stopSpeaking } from '../services/api';
 
 export default function HomeScreen({
   lang,
@@ -130,18 +130,18 @@ export default function HomeScreen({
           <span className="ra-brand-title truncate">Ram Agro AI</span>
         </div>
         <div className="ra-header-actions">
-          <button onClick={() => onNavigate('map')} className="btn-reset ra-icon-btn" aria-label={t('खेत नक्शा', 'Live Map')} title={t('लाइव मैप', 'Live Map')}>
-            <MapIcon size={19} color="var(--primary)" />
+          <button onClick={() => onNavigate('reports')} className="btn-reset ra-icon-btn" aria-label={t('रिपोर्ट्स', 'Reports')} title={t('रिपोर्ट्स', 'Reports')}>
+            <FileText size={19} />
           </button>
-          <button onClick={() => onNavigate('search')} className="btn-reset ra-icon-btn" aria-label={t('खोजें', 'Search')}>
-            <Search size={19} />
-          </button>
-          <button onClick={onToggleLang} className="btn-reset ra-lang-pill" aria-label="Language">
-            {lang === 'en' ? 'हिं' : 'EN'}
+          <button onClick={() => onNavigate('agrigpt')} className="btn-reset ra-icon-btn" aria-label={t('Ram Agro AI', 'Ram Agro AI')} title={t('Ram Agro AI', 'Ram Agro AI')}>
+            <Sparkles size={19} color="var(--primary)" />
           </button>
           <button onClick={() => onNavigate('notifications')} className="btn-reset ra-icon-btn" aria-label={t('सूचनाएँ', 'Notifications')}>
             <Bell size={19} />
             {unreadCount > 0 && <span className="ra-dot" />}
+          </button>
+          <button onClick={onToggleLang} className="btn-reset ra-lang-pill" aria-label="Language">
+            {lang === 'en' ? 'हिं' : 'EN'}
           </button>
         </div>
       </header>
@@ -362,13 +362,13 @@ export default function HomeScreen({
                 {t('पत्ती की फ़ोटो से लक्षण व सही मार्गदर्शन', 'Identify symptoms with leaf photo')}
               </p>
             </div>
-            <button onClick={() => onOpenScanner('disease')} className="btn-reset ra-btn dark compact">
+            <button onClick={() => onOpenScanner('auto')} className="btn-reset ra-btn primary compact">
               <Camera size={16} />
-              <span>{t('कैमरा खोलें', 'Open Camera')}</span>
+              <span>{t('ऑटो स्कैन (Auto)', 'Auto Scan')}</span>
             </button>
-            <button onClick={onUploadPhoto} className="btn-reset ra-btn outline compact">
+            <button onClick={() => onOpenScanner('manual')} className="btn-reset ra-btn outline compact">
               <Upload size={15} />
-              <span>{t('गैलरी से चुनें', 'Upload Photo')}</span>
+              <span>{t('मैनुअल / गैलरी', 'Manual / Gallery')}</span>
             </button>
           </div>
         </div>
@@ -427,32 +427,25 @@ export default function HomeScreen({
           onAction={() => onNavigate('bazaar', { tab: 'mandi' })}
         />
         <div className="ra-meta" style={{ marginTop: -6, marginBottom: 6 }}>
-          {mandiSource === 'data.gov.in' ? t('AGMARKNET लाइव स्रोत', 'AGMARKNET Live') : t('सहेजे गए संदर्भ भाव — e-NAM पर सत्यापित करें', 'Cached reference rates — verify on e-NAM')}
+          {mandiSource === 'data.gov.in' ? t('AGMARKNET लाइव स्रोत', 'AGMARKNET Live') : t('लाइव मंडी भाव उपलब्ध नहीं — e-NAM पर देखें', 'Live mandi data unavailable — verify on e-NAM')}
         </div>
-        {mandiItems.slice(0, 4).map((m) => {
-          const tone = m.change > 0 ? 'ra-price-up' : m.change < 0 ? 'ra-price-down' : 'ra-price-flat';
-          const sign = m.change > 0 ? '+' : m.change < 0 ? '-' : '';
-          return (
-            <button
-              key={m.id}
-              onClick={() => onNavigate('bazaar', { tab: 'mandi' })}
-              className="btn-reset ra-row-item"
-            >
+        {mandiItems.length === 0 ? (
+          <div className="ra-meta" style={{ padding: '6px 0' }}>
+            {t('लाइव AGMARKNET सर्वर से जुड़ने पर आज के मंडी भाव यहाँ दिखेंगे।', 'Connect a live AGMARKNET backend or open e-NAM for today’s rates.')}
+          </div>
+        ) : (
+          mandiItems.slice(0, 4).map((m) => (
+            <button key={m.id} onClick={() => onNavigate('bazaar', { tab: 'mandi' })} className="btn-reset ra-row-item">
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 600 }}>{m.commodity}</div>
                 <div className="ra-meta">{m.market} · {m.date}</div>
               </div>
-              <div className="row" style={{ gap: 8 }}>
-                <span className="tabular" style={{ fontSize: 14.5, fontWeight: 700 }}>
-                  ₹{Number(m.price).toLocaleString('en-IN')}<span className="ra-meta">/{m.unit || 'Q'}</span>
-                </span>
-                <span className={`ra-badge ${tone}`} style={{ minWidth: 58, justifyContent: 'center' }}>
-                  {sign}{Math.abs(m.change || 0).toFixed(2)}%
-                </span>
+              <div className="tabular" style={{ fontSize: 14.5, fontWeight: 700 }}>
+                ₹{Number(m.price).toLocaleString('en-IN')}<span className="ra-meta">/{m.unit || 'Q'}</span>
               </div>
             </button>
-          );
-        })}
+          ))
+        )}
       </section>
 
       {/* SECTION 7 — TODAY'S ADVICE & TASKS */}
@@ -522,7 +515,7 @@ export default function HomeScreen({
             <div>
               <div className="ra-card-title" style={{ fontSize: 14.5 }}>{t('Ram Agro AI सलाहकार', 'Ram Agro AI Assistant')}</div>
               <div className="ra-meta" style={{ fontSize: 11 }}>
-                {getNimConfig().apiKey ? 'NVIDIA NIM + ICAR FAQ' : t('ऑफ़लाइन KCC / ICAR AI मॉडल', 'Offline KCC / ICAR AI Model')}
+                {t('NVIDIA NIM + ICAR RAG सहायक', 'NVIDIA NIM + ICAR RAG Assistant')}
               </div>
             </div>
           </div>
