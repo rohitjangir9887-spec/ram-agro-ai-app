@@ -17,6 +17,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
+    target: ['es2019', 'chrome74'],
     sourcemap: false,
   },
 });
