@@ -27,17 +27,8 @@ const STEPS = [
     bg: 'var(--mint-card)',
     titleHi: 'फ़सल समस्या की जाँच',
     titleEn: 'Check Crop Problems',
-    descHi: 'सही फ़सल चुनकर पत्ती की फ़ोटो लें और रोग, कीट, पोषण कमी व खरपतवार की जानकारी पाएं।',
+    descHi: 'फ़ोटो लेकर पौधे और संभावित रोग की पहचान करें।',
     descEn: 'Verify your crop, snap a leaf photo, and review ICAR-aligned symptom guidance.',
-  },
-  {
-    key: 'natural',
-    Icon: Sprout,
-    bg: 'var(--sky-card)',
-    titleHi: 'प्राकृतिक खेती व रिपोर्ट्स',
-    titleEn: 'Natural Farming & Reports',
-    descHi: '18 देसी उत्पाद, ऑफ़लाइन KCC/ICAR सलाह और सभी जाँच रिपोर्ट एक जगह सुरक्षित रखें।',
-    descEn: '18 natural formulations, offline KCC/ICAR guidance, and saved scan reports.',
   },
   {
     key: 'notif',
