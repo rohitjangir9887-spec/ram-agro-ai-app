@@ -5,7 +5,7 @@ import { AppHeader, PrimaryButton, StatusBadge } from '../components/ui/UiKit';
 import { CROPS_NPK, OFFLINE_DEALERS } from '../data/agriData';
 import { db } from '../db/offlineDb';
 
-export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowToast }) {
+export default function TokenScreen({ lang, farmerName, dealers=[], prefill, onBack, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
   const [step, setStep] = useState(prefill ? 3 : 1);
   const [crop, setCrop] = useState(prefill?.crop || 'गेहूँ');
@@ -13,7 +13,7 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
   const [unit, setUnit] = useState(prefill?.unit || 'बीघा');
   const [fertilizer, setFertilizer] = useState('यूरिया (45 kg बोरी)');
   const [bags, setBags] = useState(prefill?.bags || 2);
-  const [dealerId, setDealerId] = useState(OFFLINE_DEALERS[0].id);
+  const [dealerId, setDealerId] = useState(dealers[0]?.id || '');
   const [token, setToken] = useState(null);
   const [qrUrl, setQrUrl] = useState('');
   const [history, setHistory] = useState([]);
@@ -29,7 +29,7 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
       .catch(() => {});
   }, [token]);
 
-  const dealer = OFFLINE_DEALERS.find((d) => d.id === dealerId) || OFFLINE_DEALERS[0];
+  const dealer = dealers.find((d) => d.id === dealerId) || dealers[0] || {name: t("विक्रेता निर्दिष्ट नहीं","No dealer selected"),address:""};
 
   const generate = async () => {
     const entry = {
@@ -113,7 +113,8 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
       {step === 3 && (
         <section className="ra-card stack-sm">
           <div className="ra-card-title">{t('चरण 3: नज़दीकी डीलर चुनें', 'Step 3: Select Dealer')}</div>
-          {OFFLINE_DEALERS.map((d) => (
+          {!dealers.length && <p className="ra-card-sub">{t("सत्यापित विक्रेता उपलब्ध नहीं। आप निजी खाद आवश्यकता QR बना सकते हैं।","No verified dealer available. You can create a personal fertilizer reference QR.")}</p>}
+          {dealers.map((d) => (
             <button
               key={d.id}
               onClick={() => setDealerId(d.id)}

@@ -40,6 +40,7 @@ function mapMetSymbol(sym = '', lang = 'hi') {
 }
 
 export async function fetchZeroCostWeather(lat, lng, lang = 'hi') {
+  if(!Number.isFinite(lat)||!Number.isFinite(lng))throw Error('Location required');
   const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)},${lang}`;
   // Return cached MET Norway data if fresh (<30 min)
   try {
@@ -87,15 +88,15 @@ export async function fetchZeroCostWeather(lat, lng, lang = 'hi') {
         });
 
         const result = {
-          temp: Math.round(d.air_temperature ?? 22),
-          feelsLike: Math.round(d.air_temperature ?? 22),
-          humidity: Math.round(d.relative_humidity ?? 50),
+          temp: d.air_temperature == null ? null : Math.round(d.air_temperature),
+          feelsLike: d.air_temperature == null ? null : Math.round(d.air_temperature),
+          humidity: d.relative_humidity == null ? null : Math.round(d.relative_humidity),
           wind: windKmh,
           rainMm,
           rainProb,
           soilMoisture: null, // MET Norway does not provide soil moisture; honest null!
           condition: lang === 'en' ? condEn : condHi,
-          maxTemp: forecast[0]?.max ?? Math.round(d.air_temperature ?? 22),
+          maxTemp: forecast[0]?.max ?? d.air_temperature == null ? null : Math.round(d.air_temperature),
           minTemp: forecast[0]?.min ?? Math.round(d.air_temperature ?? 12),
           sunrise: '—',
           sunset: '—',
@@ -234,6 +235,7 @@ export function estimateWaterBudget({ crop = 'गेहूँ', areaBigha = 1, t
 
 // 5. Instant local weather summary (zero 403 errors, zero hallucination!)
 export function buildHonestWeatherSummary({ location, temp, wind, rainProb, soilMoisture, source, lang }) {
+  if (![temp,wind,rainProb].every(x=>Number.isFinite(Number(x)))) return lang==='en'?'Weather data unavailable. Check local conditions.':'मौसम डेटा उपलब्ध नहीं। स्थानीय स्थिति जाँचें।';
   const sprayOk = Number(wind) < 12 && Number(rainProb) < 35;
   if (lang === 'en') {
     return `${location}: ${temp}°C, wind ${wind} km/h, rain chance ${rainProb}% (${source || 'MET Norway'}).\n\n${

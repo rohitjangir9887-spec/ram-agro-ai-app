@@ -1,150 +1,41 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Mic, Send, Copy, Share2, Plus } from 'lucide-react';
-import { AppHeader, AudioControls, StatusBadge } from '../components/ui/UiKit';
-import { speakHindi, stopSpeaking, getNimConfig } from '../services/api';
-import { db, searchOfflineFaq } from '../db/offlineDb';
-
-const QUICK = [
-  'गेहूँ में पीला रतुआ इलाज?',
-  'सरसों में माहू कीट दवा?',
-  'यूरिया पहली सिंचाई?',
-  'आज स्प्रे का सही समय?',
-  'मुफ़्त मिट्टी जाँच व योजना?',
-];
-
-export default function AgriGptScreen({ lang, initialQuestion = '', onBack, onShowToast }) {
-  const t = (hi, en) => (lang === 'en' ? en : hi);
-  const nimActive = !!getNimConfig().apiKey;
-  const welcomeMsg = {
-    id: 'welcome',
-    role: 'assistant',
-    text: t(
-      'नमस्ते! यह ₹0 ऑफ़लाइन प्रमाणित KCC / ICAR ज्ञानकोश है। बिना इंटरनेट के फ़सल, रोग, खाद, प्राकृतिक खेती और सरकारी योजनाओं के जवाब खोजें।',
-      'Hello! This is the ₹0 offline certified KCC/ICAR FAQ knowledge base. Search crop, disease, fertilizer, natural farming, and scheme guidance offline.'
-    ),
-    source: nimActive ? 'NIM + ICAR FAQ' : 'ICAR / KCC Offline FAQ',
-  };
-
-  const [messages, setMessages] = useState([welcomeMsg]);
-  const [input, setInput] = useState(initialQuestion);
-  const [listening, setListening] = useState(false);
-  const [speakingId, setSpeakingId] = useState(null);
-  const endRef = useRef(null);
-
-  useEffect(() => {
-    db.chats.orderBy('id').toArray().then((saved) => {
-      if (saved?.length) setMessages([welcomeMsg, ...saved.slice(-20)]);
-    }).catch(() => {});
-    return () => stopSpeaking();
-  }, []);
-
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
-
-  const send = async (override) => {
-    const text = (override ?? input).trim();
-    if (!text) return;
-    const uMsg = { id: 'u_' + Date.now(), role: 'user', text, createdAt: new Date().toISOString() };
-    setMessages((prev) => [...prev, uMsg]);
-    setInput('');
-
-    const matches = await searchOfflineFaq(text);
-    const replyText = matches.length
-      ? matches.map((m) => `${m.crop} — ${m.topic}\n${m.answer}`).join('\n\n')
-      : t(
-          'इस प्रश्न का प्रमाणित ऑफ़लाइन उत्तर ज्ञानकोश में नहीं मिला।\n• Kisan Call Centre टोल-फ़्री 1800-180-1551 पर कॉल करें।\n• या फ़सल स्कैनर से पत्ती की जाँच करें।',
-          'No certified offline FAQ matched this query.\n• Call Kisan Call Centre (toll-free 1800-180-1551).\n• Or use Crop Scanner to inspect leaf symptoms.'
-        );
-    const bMsg = {
-      id: 'b_' + Date.now(),
-      role: 'assistant',
-      text: replyText,
-      source: matches.length ? 'ICAR / KCC ऑफ़लाइन ज्ञानकोश' : 'KCC मार्गदर्शन',
-      createdAt: new Date().toISOString(),
-    };
-    setMessages((prev) => [...prev, bMsg]);
-    db.chats.bulkAdd([
-      { sessionId: 'default', role: 'user', text: uMsg.text, createdAt: uMsg.createdAt },
-      { sessionId: 'default', role: 'assistant', text: bMsg.text, createdAt: bMsg.createdAt },
-    ]).catch(() => {});
-  };
-
-  const newChat = async () => {
-    await db.chats.clear().catch(() => {});
-    setMessages([welcomeMsg]);
-    onShowToast(t('नई चैट शुरू हुई', 'Started new chat'));
-  };
-
-  const startVoice = () => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { onShowToast(t('वॉइस उपलब्ध नहीं — लिखकर पूछें', 'Voice unsupported here — type instead')); return; }
-    const rec = new SR();
-    rec.lang = lang === 'en' ? 'en-IN' : 'hi-IN';
-    setListening(true);
-    rec.onresult = (e) => { const s = e.results?.[0]?.[0]?.transcript || ''; if (s) setInput(s); };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    rec.start();
-  };
-
-  const toggleSpeak = (m) => {
-    if (speakingId === m.id) { stopSpeaking(); setSpeakingId(null); return; }
-    setSpeakingId(m.id);
-    speakHindi(m.text, lang, () => setSpeakingId(null));
-  };
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - 64px)', minHeight: 520, padding: '0 14px' }} className="screen-in">
-      <AppHeader
-        title={t('Ram Agro AI सलाहकार', 'Ram Agro AI Assistant')}
-        onBack={onBack}
-        right={
-          <button onClick={newChat} className="btn-reset ra-icon-btn" aria-label="New chat" title={t('नई चैट', 'New chat')}>
-            <Plus size={20} />
-          </button>
-        }
-      />
-
-      <div className="ra-chips" style={{ marginBottom: 8 }}>
-        {QUICK.map((q) => (
-          <button key={q} onClick={() => send(q)} className="btn-reset ra-chip">{q}</button>
-        ))}
-      </div>
-
-      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 12 }}>
-        {messages.map((m) => (
-          <div key={m.id} className={m.role === 'user' ? 'ra-bubble-user' : 'ra-bubble-bot'}>
-            <div>{m.text}</div>
-            {m.role === 'assistant' && (
-              <div className="row-between" style={{ marginTop: 8, paddingTop: 6, borderTop: '1px solid var(--divider)', flexWrap: 'wrap', gap: 6 }}>
-                <div className="row" style={{ gap: 6 }}>
-                  <AudioControls speaking={speakingId === m.id} onToggle={() => toggleSpeak(m)} labelListen={t('सुनें', 'Listen')} labelStop={t('रोकें', 'Stop')} />
-                  <button onClick={() => { navigator.clipboard?.writeText(m.text).catch(() => {}); onShowToast(t('कॉपी हुआ', 'Copied')); }} className="btn-reset ra-icon-btn" style={{ minWidth: 28, minHeight: 28 }} aria-label="Copy"><Copy size={14} /></button>
-                  <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(m.text)}`, '_blank')} className="btn-reset ra-icon-btn" style={{ minWidth: 28, minHeight: 28 }} aria-label="Share"><Share2 size={14} /></button>
-                </div>
-                {m.source && <StatusBadge tone="neutral">{m.source}</StatusBadge>}
-              </div>
-            )}
-          </div>
-        ))}
-        <div ref={endRef} />
-      </div>
-
-      <div className="row" style={{ padding: '8px 0 12px', gap: 7, borderTop: '1px solid var(--divider)' }}>
-        <button onClick={startVoice} className="btn-reset ra-icon-btn" style={{ background: listening ? 'var(--error)' : 'var(--surface-2)', color: listening ? '#fff' : 'var(--text)', border: '1px solid var(--border)' }} aria-label="Voice">
-          <Mic size={18} />
-        </button>
-        <input
-          className="ra-input"
-          style={{ borderRadius: 999, padding: '10px 14px' }}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && send()}
-          placeholder={t('खेती से जुड़ा सवाल पूछें...', 'Ask farming question...')}
-        />
-        <button onClick={() => send()} className="btn-reset" style={{ width: 42, height: 42, borderRadius: 999, background: 'var(--primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }} aria-label="Send">
-          <Send size={17} />
-        </button>
-      </div>
-    </div>
-  );
+import React,{useEffect,useRef,useState} from 'react';
+import {Leaf,Mic,Send,Copy,Plus,History,Paperclip,FileText,Volume2,PenLine,Table,Network,Pencil,Sparkles,AlignLeft} from 'lucide-react';
+import {AppHeader,BottomSheet} from '../components/ui/UiKit';
+import {postJson,speakHindi,stopSpeaking} from '../services/api';
+import {db} from '../db/offlineDb';
+const styles=[['auto','ऑटो','Auto',Sparkles],['normal','सामान्य उत्तर','Normal',AlignLeft],['handwriting','हस्तलिखित नोट्स','Handwritten notes',PenLine],['table','टेबल','Table',Table],['diagram','डायग्राम','Diagram',Network],['sketch','स्केच','Sketch',Pencil]];
+function Artwork({art}){
+ if(!art||typeof art!=='object')return null;
+ if(Array.isArray(art.nodes))return <div className="ai-diagram">{art.nodes.slice(0,12).filter(x=>typeof x==='string').map((node,i)=><React.Fragment key={i}>{i>0&&<span aria-hidden>↓</span>}<div>{node.slice(0,180)}</div></React.Fragment>)}</div>;
+ if(Array.isArray(art.lines))return <svg className="ai-sketch" viewBox="0 0 320 240" role="img" aria-label="AI sketch">{art.lines.slice(0,150).map((l,i)=>Array.isArray(l)&&l.length===4&&l.every(n=>Number.isFinite(n)&&n>=0&&n<=320)?<line key={i} x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} stroke="currentColor" strokeWidth="1.5"/>:null)}{Array.isArray(art.labels)&&art.labels.slice(0,15).map((l,i)=>Array.isArray(l)&&Number.isFinite(l[0])&&Number.isFinite(l[1])&&typeof l[2]==='string'?<text key={i} x={l[0]} y={l[1]} fontSize="11" fill="currentColor">{l[2].slice(0,40)}</text>:null)}</svg>;
+ return null;
+}
+function Answer({message,style}){
+ const lines=message.text.split('\n');const rows=lines.filter(x=>x.includes('|')).map(x=>x.trim().replace(/^\||\|$/g,'').split('|').map(y=>y.trim())).filter(r=>!r.every(c=>/^:?-+:?$/.test(c)));
+ const table=style==='table'&&rows.length>=2;
+ return <div className={style==='handwriting'?'ai-notebook':'ai-answer'}>{table?<><p>{lines.filter(x=>!x.includes('|')).join('\n')}</p><div className="table-scroll"><table><thead><tr>{rows[0].map((x,i)=><th key={i}>{x}</th>)}</tr></thead><tbody>{rows.slice(1).map((r,i)=><tr key={i}>{r.map((x,j)=><td key={j}>{x}</td>)}</tr>)}</tbody></table></div></>:message.text}<Artwork art={message.art}/></div>
+}
+export default function AgriGptScreen({lang,initialQuestion,onBack,onShowToast}){
+ const t=(h,e)=>lang==='en'?e:h;
+ const [input,setInput]=useState(initialQuestion||''),[style,setStyle]=useState('auto'),[messages,setMessages]=useState([]),[sessions,setSessions]=useState([]),[session,setSession]=useState(()=>crypto.randomUUID?.()||String(Date.now())),[picker,setPicker]=useState(false),[history,setHistory]=useState(false),[busy,setBusy]=useState(false),[img,setImg]=useState(''),[err,setErr]=useState('');
+ const end=useRef(null),file=useRef(null),print=useRef(null),mounted=useRef(true),voice=useRef(null);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;stopSpeaking();voice.current?.abort?.()}},[]);
+ useEffect(()=>{end.current?.scrollIntoView({block:'nearest',behavior:'smooth'})},[messages,busy]);
+ async function send(q=input){const text=q.trim();if(!text||busy)return;const u={role:'user',text,sessionId:session,createdAt:new Date().toISOString(),image:img};setMessages(m=>[...m,u]);setInput('');setImg('');setBusy(true);setErr('');
+ try{const r=await postJson('/api/chat',{message:text,lang,style,imageDataUrl:img,history:messages.slice(-8).map(m=>({role:m.role,content:m.text})),sessionId:session});if(!r?.ok||!r.reply||/demo|fallback/i.test(r.source||''))throw Error();const b={role:'assistant',text:r.reply,art:r.art,style,source:r.source,sessionId:session,createdAt:new Date().toISOString()};await db.chats.bulkAdd([u,b]);if(mounted.current)setMessages(m=>[...m,b]);}catch{if(mounted.current)setErr(t('AI सेवा उपलब्ध नहीं। इंटरनेट या NVIDIA कॉन्फ़िगरेशन जाँचें।','AI unavailable. Check internet or NVIDIA configuration.'))}finally{if(mounted.current)setBusy(false)}}
+ async function showHistory(){const list=await db.chats.orderBy('id').reverse().toArray();setSessions(Array.from(new Map(list.filter(m=>m.role==='user').map(m=>[m.sessionId,m])).values()));setHistory(true)}
+ async function openChat(id){setMessages(await db.chats.where('sessionId').equals(id).toArray());setSession(id);setHistory(false);setErr('')}
+ function newChat(){if(busy)return;setSession(crypto.randomUUID?.()||String(Date.now()));setMessages([]);setInput('');setImg('');setErr('')}
+ function speak(m){if(!speakHindi(m.text,lang))onShowToast(t('ऑडियो उपलब्ध नहीं','Speech unavailable'))}
+ function mic(){let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return onShowToast(t('वॉइस उपलब्ध नहीं','Voice unavailable'));voice.current?.abort?.();const r=new SR();voice.current=r;r.lang=lang==='en'?'en-IN':'hi-IN';r.onresult=e=>setInput(e.results[0][0].transcript);r.onerror=()=>onShowToast(t('वॉइस पहचान असफल','Voice recognition failed'));r.start()}
+ function pick(e){let f=e.target.files?.[0];if(!f)return;if(f.size>8*1024*1024)return onShowToast('Max 8 MB');const reader=new FileReader();reader.onload=()=>setImg(reader.result);reader.readAsDataURL(f);e.target.value=''}
+ function savePdf(m){print.current=m;document.body.classList.add('print-ai');window.print();document.body.classList.remove('print-ai')}
+ return <div className="premium-chat"><AppHeader title={t('कृषि AI','Agri AI')} onBack={onBack} right={<div className="row"><button className="btn-reset ra-icon-btn" onClick={newChat} disabled={busy} aria-label="New chat"><Plus/></button><button className="btn-reset ra-icon-btn" onClick={showHistory} disabled={busy} aria-label="History"><History/></button></div>}/>
+ <div className="chat-stream">{!messages.length&&<div className="chat-welcome"><Leaf size={42}/><h2>{t('खेती से जुड़ा सवाल पूछें','Ask a farming question')}</h2><p>{t('फसल, प्राकृतिक खेती, पढ़ाई और रोग की जानकारी','Crops, natural farming, study and plant health')}</p><div className="premium-services">{[[Leaf,'फसल की जानकारी','Crop information'],[Network,'प्राकृतिक खेती','Natural farming'],[PenLine,'पढ़ाई और नोट्स','Study notes'],[FileText,'रोग की जानकारी','Disease information']].map(([I,h,e])=><button className="btn-reset premium-tile tone-0" key={e} onClick={()=>setInput(t(h,e))}><I size={22}/>{t(h,e)}</button>)}</div></div>}
+ {messages.map((m,i)=><div key={i} className={m.role==='user'?'ra-bubble-user':'ra-bubble-bot'}>{m.image&&<img className="chat-photo" src={m.image} alt="Attachment"/>}{m.role==='user'?m.text:<><Answer message={m} style={m.style}/><div className="chat-actions"><button className="btn-reset" onClick={async()=>{try{await navigator.clipboard.writeText(m.text);onShowToast(t('कॉपी हुआ','Copied'))}catch{onShowToast(t('कॉपी नहीं हुई','Copy failed'))}}}><Copy size={16}/>{t('कॉपी','Copy')}</button><button className="btn-reset" onClick={()=>speak(m)}><Volume2 size={16}/>{t('सुनें','Listen')}</button><button className="btn-reset" onClick={()=>{const el=document.getElementById('ai-print');if(el){el.textContent=m.text;document.body.classList.add('print-ai');window.print();document.body.classList.remove('print-ai')}}}><FileText size={16}/>PDF</button><small>{m.source}</small></div></>}</div>)}
+ {busy&&<p>{t('उत्तर तैयार हो रहा है…','Preparing answer…')}</p>}{err&&<p role="alert" className="ra-card peach">{err}</p>}<div ref={end}/></div>
+ <div className="chat-composer"><button className="btn-reset ra-chip" onClick={()=>setPicker(true)}><PenLine size={16}/>{t('उत्तर का स्टाइल','Answer style')} · {t(styles.find(s=>s[0]===style)[1],styles.find(s=>s[0]===style)[2])}</button>{img&&<div className="row"><img className="chat-photo" src={img} alt="Attachment"/><button onClick={()=>setImg('')}>×</button></div>}<div className="row"><button className="btn-reset ra-icon-btn" onClick={()=>file.current.click()} aria-label="Attach"><Paperclip/></button><textarea className="ra-input" rows="1" value={input} onChange={e=>setInput(e.target.value)} placeholder={t('अपना सवाल लिखें…','Ask a question…')} /><button className="btn-reset ra-icon-btn" onClick={mic} aria-label="Voice"><Mic/></button><button className="ra-btn primary compact" disabled={busy||!input.trim()} onClick={()=>send()} aria-label="Send"><Send size={19}/></button></div></div>
+ <BottomSheet open={picker} onClose={()=>setPicker(false)} title={t('उत्तर का स्टाइल','Answer style')}><div className="premium-services">{styles.map(([id,h,e,I])=><button className={'btn-reset premium-tile '+(id===style?'tone-0':'')} key={id} onClick={()=>{setStyle(id);setPicker(false)}}><I size={23}/>{t(h,e)}</button>)}</div></BottomSheet>
+ <BottomSheet open={history} onClose={()=>setHistory(false)} title={t('चैट इतिहास','Chat history')}>{sessions.length?sessions.map(m=><button className="btn-reset premium-tile" key={m.sessionId} onClick={()=>openChat(m.sessionId)}>{m.text.slice(0,70)}</button>):<p>{t('कोई चैट नहीं','No chats yet')}</p>}</BottomSheet>
+ <input type="file" accept="image/*" ref={file} hidden onChange={pick}/><div id="ai-print" hidden/></div>
 }

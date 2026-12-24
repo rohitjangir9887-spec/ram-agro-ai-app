@@ -1,27 +1,11 @@
-import { OFFLINE_SCAN_TEMPLATES, CROP_DISEASE_GUIDES } from '../data/agriData';
 
 const BACKEND_KEY = 'ram_agro_backend_url';
-const NIM_KEY = 'ram_agro_nim_key';
-const NIM_MODEL_KEY = 'ram_agro_nim_model';
-
 export function getBackendUrl() {
   return (localStorage.getItem(BACKEND_KEY) || '').trim().replace(/\/$/, '');
 }
 
 export function setBackendUrl(url) {
   localStorage.setItem(BACKEND_KEY, (url || '').trim().replace(/\/$/, ''));
-}
-
-export function getNimConfig() {
-  return {
-    apiKey: (localStorage.getItem(NIM_KEY) || '').trim(),
-    model: (localStorage.getItem(NIM_MODEL_KEY) || 'nvidia/nemotron-nano-12b-v2-vl').trim(),
-  };
-}
-
-export function setNimConfig({ apiKey, model }) {
-  if (apiKey !== undefined) localStorage.setItem(NIM_KEY, (apiKey || '').trim());
-  if (model !== undefined) localStorage.setItem(NIM_MODEL_KEY, (model || 'nvidia/nemotron-nano-12b-v2-vl').trim());
 }
 
 function apiPath(path) {
@@ -73,36 +57,19 @@ export async function checkBackendHealth() {
   }
 }
 
-// Crop-First Offline/Proxy Plant Scan (honest labels, zero fake confidence %)
-export async function scanPlantApi({ imageDataUrl, category = 'disease', crop = '', lang = 'hi', location = 'राजस्थान' }) {
-  // Optional dev/test backend proxy (only used if user configured a live Backend URL)
-  if (getBackendUrl()) {
-    try {
-      const res = await fetch(apiPath('/api/scan'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageDataUrl, category, crop, lang, location }),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.ok && json.report && json.poweredBy && !json.poweredBy.includes('demo')) return json;
-      }
-    } catch {}
-  }
+// Scan only actual images. No reference diagnosis on failure.
+export async function scanPlantApi({imageDataUrl,category='auto',crop='',lang='hi',location=''}) {
+ if (!imageDataUrl?.startsWith('data:image/')) return null;
+ const result=await postJson('/api/scan',{imageDataUrl,category,crop,lang,location});
+ if (!result?.ok || !result.report || !result.poweredBy || /demo|offline|fallback/i.test(result.poweredBy)) return null;
+ return result;
+}
 
-  // Honest Crop-Aware ICAR Offline Reference Fallback (never shows Tomato disease for Wheat!)
-  const baseTpl = OFFLINE_SCAN_TEMPLATES[category] || OFFLINE_SCAN_TEMPLATES.disease;
-  const cropSpecific = category === 'disease' && crop && CROP_DISEASE_GUIDES[crop] ? CROP_DISEASE_GUIDES[crop] : null;
-  const report = {
-    ...baseTpl,
-    ...(cropSpecific || {}),
-    crop: crop || baseTpl.crop,
-    subtitle: `${crop || baseTpl.crop} • ऑफ़लाइन ICAR संदर्भ (पुष्टि ज़रूरी)`,
-    location,
-    imageUrl: imageDataUrl || '',
-    source: 'offline_icar_guide',
-  };
-  return { ok: true, report, poweredBy: 'offline_icar_guide' };
+export async function adminStatus(token) {
+ const res=await fetch(apiPath('/api/admin/status'),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+ if(!res.ok)throw Error('Unauthorized or unavailable');
+ const data=await res.json();if(!data.ok||data.role!=='admin')throw Error('Unauthorized');
+ return data;
 }
 
 export async function fetchWithFallback(path, fallback) {
@@ -110,7 +77,8 @@ export async function fetchWithFallback(path, fallback) {
     const res = await fetch(apiPath(path));
     if (res.ok) {
       const j = await res.json();
-      if (j.ok && j.items) return j;
+      if (j.ok && Array.isArray(j.items)) return j;
+      if (path.startsWith('/api/mandi') && Array.isArray(j.records)) return {ok:true,source:'data.gov.in',items:j.records.filter(r=>Number(r.modal_price)>0).map((r,i)=>({id:'gov_'+i,commodity:r.commodity,market:r.market||r.district,price:Number(r.modal_price),date:r.arrival_date,unit:'Q',change:null}))};
     }
   } catch {}
   return { ok: true, items: fallback, source: 'offline' };

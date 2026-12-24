@@ -1,3 +1,4 @@
+import {scanPrompt,scanResult,chatMessages,chatResult,validImage,validMode} from '../shared/ai.js';
 /**
  * Ram Agro AI — ₹0 Free Cloudflare Worker Proxy & Cron Cache
  * Supports:
@@ -12,14 +13,38 @@ export default {
     const url = new URL(request.url);
     const cors = {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     };
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
 
+    const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});
+    if(url.pathname==='/api/health')return json({ok:true,app:'Ram Agro AI',mongo:env.DB?'connected':'not_configured',nvidia:env.NVIDIA_API_KEY?'configured':'unavailable',mandiApi:env.DATA_GOV_API_KEY?'configured':'unavailable'});
+    if(url.pathname==='/api/admin/status'){
+      const k=env.ADMIN_TOKEN||'',t=(request.headers.get('Authorization')||'').replace(/^Bearer /,'');
+      const a=new TextEncoder().encode(k),b=new TextEncoder().encode(t);
+      if(!k||a.length!==b.length||!crypto.subtle.timingSafeEqual(a,b))return json({ok:false},401);
+      try{const reports=env.DB?await env.DB.prepare('SELECT COUNT(*) AS n FROM reports').first():null;const fields=env.DB?await env.DB.prepare('SELECT COUNT(*) AS n FROM plots').first():null;return json({ok:true,role:'admin',database:env.DB?'D1':'not configured',reports:reports?.n??null,fields:fields?.n??null,nvidia:env.NVIDIA_API_KEY?'configured':'unavailable',mandi:env.DATA_GOV_API_KEY?'configured':'unavailable'})}catch{return json({ok:false},503)}
+    }
+    if(['/api/scan','/api/chat'].includes(url.pathname)&&request.method==='POST'){
+      if(!env.NVIDIA_API_KEY)return json({ok:false,error:'AI not configured'},503);
+      try{const body=await request.json();if(body.imageDataUrl&&!validImage(body.imageDataUrl))return json({ok:false,error:'Invalid image'},400);
+        const scan=url.pathname==='/api/scan',category=validMode(body.category);
+        if(scan&&!validImage(body.imageDataUrl))return json({ok:false,error:'Image required'},400);
+        if(!scan&&!String(body.message||'').trim())return json({ok:false,error:'Message required'},400);
+        const model=scan||body.imageDataUrl?(env.NVIDIA_VISION_MODEL||'meta/llama-3.2-90b-vision-instruct'):(env.NVIDIA_MODEL||'meta/llama-3.3-70b-instruct');
+        const messages=scan?[{role:'user',content:[{type:'text',text:scanPrompt(category,body.lang)},{type:'image_url',image_url:{url:body.imageDataUrl}}]}]:chatMessages(body);
+        const response=await fetch('https://integrate.api.nvidia.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+env.NVIDIA_API_KEY},body:JSON.stringify({model,messages,max_tokens:1600,temperature:.25})});
+        if(!response.ok)return json({ok:false,error:'Inference unavailable'},502);
+        const raw=(await response.json())?.choices?.[0]?.message?.content;if(!raw)return json({ok:false,error:'Empty inference'},502);
+        const result=scan?scanResult(raw,category,model,body.location):chatResult(raw,model);return result?json(result):json({ok:false,error:'Invalid inference'},502);
+      }catch{return json({ok:false,error:'AI unavailable'},502)}
+    }
+
     if (url.pathname === '/api/weather') {
-      const lat = url.searchParams.get('lat') || '26.9124';
-      const lon = url.searchParams.get('lon') || '75.7873';
+      const lat = url.searchParams.get('lat');
+      const lon = url.searchParams.get('lon');
+      if(lat===null||lon===null||!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon)))return json({ok:false,error:'Location required'},400);
       const key = `${Number(lat).toFixed(2)},${Number(lon).toFixed(2)}`;
       if (env.DB) {
         try {
@@ -62,12 +87,11 @@ export default {
       }
       const ogd = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${encodeURIComponent(env.DATA_GOV_API_KEY)}&format=json&limit=30&filters[state]=${encodeURIComponent(state)}`;
       const r = await fetch(ogd);
-      return new Response(await r.text(), { status: r.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+      if(!r.ok)return json({ok:false,items:[],source:'unavailable'},502);
+      const data=await r.json();return json({ok:true,source:'data.gov.in',items:(data.records||[]).filter(rec=>Number(rec.modal_price)>0).map((rec,i)=>({id:'gov_'+i,commodity:rec.commodity,market:rec.market||rec.district,date:rec.arrival_date,price:Number(rec.modal_price),change:null,unit:'Q'}))});
     }
 
-    return new Response(JSON.stringify({ ok: true, app: 'Ram Agro AI Worker (₹0-first)' }), {
-      headers: { ...cors, 'Content-Type': 'application/json' },
-    });
+    return json({ok:false,error:'Not found'},404);
   },
   async scheduled(_event, env) {
     // Daily cron refresh hook for AGMARKNET mandi rates into D1

@@ -64,6 +64,7 @@ export default function GrainCalcScreen({ lang, coords, weather, onBack, onShowT
 
   const loadEnv = async () => {
     setLoadingEnv(true);
+    if (!Number.isFinite(coords?.lat)||!Number.isFinite(coords?.lng)){setLoadingEnv(false);onShowToast(t('पहले GPS लोकेशन चुनें','Choose a GPS location first'));return;}
     const [s, n] = await Promise.all([
       fetchSoilGridsEstimate(coords.lat, coords.lng),
       fetchNasaPowerHistory(coords.lat, coords.lng),

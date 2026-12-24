@@ -1,6 +1,6 @@
 /* ==========================================================================
    Ram Agro AI v3.0 — Plantix / Agripilot / Material Design 3 Tokens
-   Pure White (#FFFFFF) + Emerald (#00875A) + Dark Green (#064E3B) + Mint (#E9F8F0)
+   Pure White (#FFFFFF) + Emerald (#176B45) + Dark Green (#064E3B) + Mint (#E9F8F0)
    ========================================================================== */
 
 :root,
@@ -8,7 +8,7 @@
   color-scheme: light;
 
   /* Core Surfaces */
-  --bg: #FFFFFF;
+  --bg: #F7F9F7;
   --surface: #FFFFFF;
   --surface-2: #F6F8F7;
   --cream: #F6F8F7;
@@ -19,9 +19,9 @@
   --text-muted: #6B7280;
 
   /* Primary Emerald Greens */
-  --primary: #00875A;
+  --primary: #176B45;
   --primary-dark: #064E3B;
-  --active-green: #00875A;
+  --active-green: #176B45;
   --green-tint: #E9F8F0;
   --sage-card: #E9F8F0;
   --mint-card: #E9F8F0;
@@ -49,7 +49,7 @@
   --divider: #F1F5F9;
 
   /* Semantic Status */
-  --success: #00875A;
+  --success: #176B45;
   --success-bg: #E9F8F0;
   --warning: #B45309;
   --warning-bg: #FEF3C7;
@@ -57,7 +57,7 @@
   --error-bg: #FEE2E2;
 
   /* Mandi Price Direction */
-  --price-up: #00875A;
+  --price-up: #176B45;
   --price-down: #DC2626;
   --price-flat: #6B7280;
 
