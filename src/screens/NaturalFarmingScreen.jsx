@@ -146,21 +146,23 @@ export default function NaturalFarmingScreen({ lang, onBack }) {
             </div>
 
             <section className="ra-card stack-xs">
-              {selected.nameEn.toLowerCase().includes('beejamrit') ? <><strong>{t('सामग्री व बीज उपचार','Ingredients and seed treatment')}</strong><p>{t('20 लीटर पानी, 5 किलो गोबर, 5 लीटर गोमूत्र, 50 ग्राम चूना और मुट्ठीभर जड़ क्षेत्र की मिट्टी। बीज पर लेप करें और बुवाई से पहले सुखाएँ। नाजुक बीज थोड़ी देर डुबोएँ। यह एक बैच की सामग्री है, प्रति एकड़ मात्रा नहीं।','20 L water, 5 kg cow dung, 5 L cow urine, 50 g lime and a handful of rhizosphere soil. Coat and dry seeds before sowing; dip delicate seeds briefly. This is a batch recipe, not a per-acre dose.')}</p></> : <p>{t('इस उत्पाद की व्यक्तिगत विधि और मात्रा का सत्यापन बाकी है। नीचे दी गई सरकारी सामग्री देखें।','Individual preparation and dosage verification is pending. Consult the official material below.')}</p>}
+              <strong>{lang==='en'?selected.purposeEn:selected.purpose}</strong>
+              {selected.recipe ? <><div className="ra-meta">{selected.recipe.source}</div><strong>{t('सामग्री','Ingredients')}</strong><ul style={{paddingLeft:20}}>{selected.recipe.ingredients.map(x=><li key={x}>{x}</li>)}</ul><strong>{t('बनाने की विधि','Preparation')}</strong><p>{lang==='en'?selected.recipe.en:selected.recipe.hi}</p><strong>{t('तैयार होने का समय','Preparation time')}</strong><p>{selected.recipe.time}</p><strong>{t('उपयोग और मात्रा','Application and quantity')}</strong><p>{selected.recipe.application}</p>{selected.recipe.acre&&<p>{t('संदर्भ प्रति एकड़ के आधार पर','Based on the cited per-acre rate')}: {(selected.recipe.acre*effectiveAcres).toFixed(2)} {selected.recipe.unit}</p>}{selected.recipe.spray&&<p>{t('15 लीटर अंतिम घोल में प्रतिशत का गणित (केवल संदर्भ)','Arithmetic for 15 L final mixture (reference only)')}: {selected.recipe.spray.map(x=>Math.round(150*x)).join('–')} ml</p>}</> : <p>{t('व्यक्तिगत निर्माण विधि और मात्रा का सत्यापन बाकी है। आधिकारिक सामग्री और स्थानीय KVK से पुष्टि करें।','Individual recipe and rate verification is pending; consult the official material and local KVK.')}</p>}
+              <p className="ra-meta">{t('सावधानी: दस्ताने पहनें, बच्चों व पशुओं से दूर रखें। किसी अज्ञात पौधे या असत्यापित मिश्रण का उपयोग न करें। भंडारण और फसल विशेष मात्रा के लिए स्रोत देखें।','Wear gloves, keep away from children and animals, do not use unidentified plants or unverified mixes. Consult source for crop-specific dosage and storage.')}</p>
             </section>
             <a className="ra-btn outline" href="https://www.manage.gov.in/nf/studymaterials/KrishiSakhis/Inputs%20used%20in%20NF/Inputs%20used%20in%20NF-%20Hindi.pdf" target="_blank" rel="noreferrer">{t("MANAGE हिंदी प्रशिक्षण पुस्तिका","MANAGE Hindi manual")}</a><div className="grid-2" style={{ marginTop: 4 }}>
               <a
-                href="https://www.manage.gov.in/NaturalFarming/VideoLinks.aspx"
+                href={selected.videoUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="btn-reset ra-btn outline compact"
                 style={{ textDecoration: 'none' }}
               >
                 <PlayCircle size={16} />
-                <span>{t('सरकारी वीडियो संग्रह', 'Official video directory')}</span>
+                <span>{selected.directVideo?t('प्रशिक्षण वीडियो','Training video'):t('सरकारी वीडियो संग्रह', 'Official video directory')}</span>
               </a>
               <a
-                href="https://www.manage.gov.in/nf/pop/pop.asp"
+                href={selected.refUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="btn-reset ra-btn primary compact"

@@ -35,3 +35,9 @@ Use server/.env.example for Node server (install its own dependencies), and Clou
 - Farm-specific irrigation reminders, complete crop calendar and harvest workflows; expand government schemes official eligibility/documents and real data freshness.
 - Full per-page visual/accessibility review, all buttons/routes, genuine service integration, real Android camera resolution/zoom/focus and GPS tests; translations and offline coverage. The camera is subject to device/browser support and blur detection is heuristic.
 - No APK, Worker deploy, production deployment or main merge is part of this draft. Main remains the restored old application.
+
+## Follow-up release candidate
+- Corrected catalogue to the exact requested 18 product names and added source-specific preparation summaries for seven entries. MANAGE directory links to eight individual training videos; video playback itself could not be verified. No unsourced recipe is claimed complete.
+- Higher camera resolution request, native ImageCapture still image where supported, and upload-size handling.
+- Vercel same-origin API adapter, HTTPS defaults on Android, and GitHub Actions Android APK workflow. Backend remains dependent on configured server secrets.
+- Android debug builds are test APKs, not a production signing key. Installing over an existing build signed by another key may fail. Do not uninstall user data to work around it.

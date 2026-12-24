@@ -69,7 +69,7 @@ export default function ScannerScreen({ lang, initialMode = 'auto', initialImage
       return;
     }
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: { ideal: facing },width:{ideal:1920},height:{ideal:1080} }, audio: false })
+      .getUserMedia({ video: { facingMode: { ideal: facing },width:{ideal:3840},height:{ideal:2160} }, audio: false })
       .then((stream) => {
         if (!active) { stream.getTracks().forEach((tr) => tr.stop()); return; }
         stopStream();
@@ -106,14 +106,17 @@ export default function ScannerScreen({ lang, initialMode = 'auto', initialImage
   const changeZoom=async(value)=>{const tr=streamRef.current?.getVideoTracks()[0];if(!tr||!caps.zoom)return;const z=Math.min(caps.zoom.max,Math.max(caps.zoom.min,value));try{await tr.applyConstraints({advanced:[{zoom:z}]});setZoom(z)}catch{}};
   const focus=async()=>{const tr=streamRef.current?.getVideoTracks()[0];if(caps.focusMode?.includes('single-shot'))await tr?.applyConstraints({advanced:[{focusMode:'single-shot'}]}).catch(()=>{});};
   const blurCheck=(canvas)=>{const c=document.createElement('canvas');c.width=120;c.height=120;const ctx=c.getContext('2d');ctx.drawImage(canvas,0,0,120,120);const d=ctx.getImageData(0,0,120,120).data;let sum=0,n=0;for(let y=1;y<119;y++)for(let x=1;x<119;x++){const i=(y*120+x)*4;const g=j=>(d[j]+d[j+1]+d[j+2])/3;let v=4*g(i)-g(i-4)-g(i+4)-g(i-480)-g(i+480);sum+=v*v;n++;}return sum/n<30;};
-  const capture = () => {
+  const capture = async () => {
     if (cameraOk && videoRef.current) {
       const v = videoRef.current;
       const canvas = document.createElement('canvas');
       if(!v.videoWidth||!v.videoHeight)return;
       canvas.width = v.videoWidth;canvas.height=v.videoHeight;
       canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
-      setBlur(blurCheck(canvas));setPreviewUrl(canvas.toDataURL('image/jpeg', 0.95));
+      setBlur(blurCheck(canvas));
+      const track=streamRef.current?.getVideoTracks?.()[0];
+      if(window.ImageCapture&&track){try{const blob=await new window.ImageCapture(track).takePhoto();if(blob.size<=14*1024*1024){const reader=new FileReader();reader.onload=()=>setPreviewUrl(reader.result);reader.readAsDataURL(blob);return}}catch{}}
+      setPreviewUrl(canvas.toDataURL('image/jpeg', 0.95));
     } else {
       onShowToast(t('कैमरा तैयार नहीं','Camera not ready'));
     }

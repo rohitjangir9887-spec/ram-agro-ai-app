@@ -3,7 +3,7 @@ const BACKEND_KEY = 'ram_agro_backend_url';
 // Server owns provider credentials. Clear obsolete client-side storage.
 try{localStorage.removeItem('ram_agro_nim_key');localStorage.removeItem('ram_agro_nim_model')}catch{}
 export function getBackendUrl() {
-  return (localStorage.getItem(BACKEND_KEY) || '').trim().replace(/\/$/, '');
+  return (localStorage.getItem(BACKEND_KEY) || (window.Capacitor?.isNativePlatform?.() ? (import.meta.env.VITE_API_BASE || 'https://ram-agro-ai-app.vercel.app') : (import.meta.env.VITE_API_BASE || ''))).trim().replace(/\/$/, '');
 }
 
 export function setBackendUrl(url) {
@@ -62,6 +62,8 @@ export async function checkBackendHealth() {
 // Scan only actual images. No reference diagnosis on failure.
 export async function scanPlantApi({imageDataUrl,category='auto',crop='',lang='hi',location=''}) {
  if (!imageDataUrl?.startsWith('data:image/')) return null;
+ // Vercel functions have a request-body limit; retain HD where possible.
+ if(imageDataUrl.length>3_900_000){try{imageDataUrl=await fitImageForUpload(imageDataUrl)}catch{return null}}
  const result=await postJson('/api/scan',{imageDataUrl,category,crop,lang,location});
  if (!result?.ok || !result.report || !result.poweredBy || /demo|offline|fallback/i.test(result.poweredBy)) return null;
  return result;
@@ -86,8 +88,18 @@ export async function fetchWithFallback(path, fallback) {
   return { ok: true, items: fallback, source: 'offline' };
 }
 
+async function fitImageForUpload(data) {
+ const bitmap=await createImageBitmap(await (await fetch(data)).blob());
+ const canvas=document.createElement('canvas'),scale=Math.min(1,2400/Math.max(bitmap.width,bitmap.height));
+ canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+ canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+ let q=.92,result=canvas.toDataURL('image/jpeg',q);
+ while(result.length>3_900_000&&q>.5){q-=.08;result=canvas.toDataURL('image/jpeg',q)}
+ if(result.length>3_900_000)throw Error('Image too large');return result;
+}
 export async function postJson(path, body, signal) {
   try {
+    if(body?.imageDataUrl?.length>3_900_000)body={...body,imageDataUrl:await fitImageForUpload(body.imageDataUrl)};
     const res = await fetch(apiPath(path), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
