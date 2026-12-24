@@ -1,7 +1,34 @@
 import React, { useState } from 'react';
-import { Phone, MapPin, ExternalLink, Bookmark, Share2, Sun, Moon, Monitor, Globe, Info, ShieldCheck } from 'lucide-react';
+import {
+  Phone,
+  MapPin,
+  ExternalLink,
+  Bookmark,
+  Share2,
+  Sun,
+  Moon,
+  Monitor,
+  Globe,
+  Info,
+  ShieldCheck,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Camera,
+  Calculator,
+  QrCode,
+  TrendingUp,
+  Store,
+  Landmark,
+  BookOpen,
+  Sparkles,
+  Sprout,
+  Bell,
+  FileText,
+} from 'lucide-react';
 import { AppHeader, AudioControls, PrimaryButton, SearchBar, StatusBadge } from '../components/ui/UiKit';
-import { getBackendUrl, setBackendUrl, speakHindi, stopSpeaking } from '../services/api';
+import { FarmBoundaryIcon, WheatIcon } from '../components/AgriIcons';
+import { getBackendUrl, setBackendUrl, getNimConfig, setNimConfig, speakHindi, stopSpeaking } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 
 export function DealersScreen({ lang, dealers, onBack }) {
@@ -117,63 +144,137 @@ export function ArticlesScreen({ lang, articles, initialOpenId = null, onBack })
   );
 }
 
-export function ProfileScreen({ lang, onToggleLang, farmerName, setFarmerName, health, onBack, onRefreshHealth, onShowToast }) {
+export function ProfileScreen({
+  lang,
+  onToggleLang,
+  farmerName,
+  setFarmerName,
+  locationName = 'Jaipur, RJ',
+  savedFarmsCount = 0,
+  reportsCount = 0,
+  health,
+  onNavigate,
+  onBack,
+  onRefreshHealth,
+  onShowToast,
+}) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
   const { mode, setMode } = useTheme();
   const [nameInput, setNameInput] = useState(farmerName);
   const [backendInput, setBackendInput] = useState(getBackendUrl());
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [nimKey, setNimKey] = useState(() => getNimConfig().apiKey);
+  const [nimModel, setNimModel] = useState(() => getNimConfig().model);
+  const [showKey, setShowKey] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
 
   const saveSettings = () => {
     const clean = nameInput.trim() || 'रोहित';
     setFarmerName(clean);
     localStorage.setItem('ram_agro_farmer_name', clean);
     setBackendUrl(backendInput);
+    setNimConfig({ apiKey: nimKey, model: nimModel });
     onRefreshHealth?.();
-    onShowToast(t('सेटिंग्स सेव हो गईं', 'Settings saved'));
+    onShowToast(t('सेटिंग्स व API कुंजी सेव हो गईं', 'Profile & API settings saved'));
   };
+
+  const clearNimKey = () => {
+    setNimKey('');
+    setNimConfig({ apiKey: '', model: nimModel });
+    onShowToast(t('NVIDIA NIM API Key हटाई गई', 'NVIDIA NIM key cleared'));
+  };
+
+  const allFeatures = [
+    { label: t('मेरा खेत व डायरी', 'Farms & Diary'), Icon: FarmBoundaryIcon, bg: 'var(--green-tint)', fg: 'var(--primary)', go: () => onNavigate?.('farms') },
+    { label: t('लाइव खेत मैप', 'Live Map'), Icon: MapPin, bg: 'var(--sky-card)', fg: 'var(--info)', go: () => onNavigate?.('map') },
+    { label: t('फ़सल स्कैनर', 'Crop Scanner'), Icon: Camera, bg: 'var(--green-tint)', fg: 'var(--primary)', go: () => onNavigate?.('scanner') },
+    { label: t('प्राकृतिक खेती (18)', 'Natural (18)'), Icon: Sprout, bg: 'var(--pistachio-card)', fg: 'var(--primary)', go: () => onNavigate?.('natural') },
+    { label: t('खाद गणना (NPK)', 'NPK Calc'), Icon: Calculator, bg: 'var(--yellow-card)', fg: 'var(--warning)', go: () => onNavigate?.('calculator') },
+    { label: t('दाना व मिट्टी', 'Seed & Soil'), Icon: WheatIcon, bg: 'var(--green-tint)', fg: 'var(--primary)', go: () => onNavigate?.('grain') },
+    { label: t('खाद QR टोकन', 'QR Token'), Icon: QrCode, bg: 'var(--sky-card)', fg: 'var(--info)', go: () => onNavigate?.('token') },
+    { label: t('मंडी भाव', 'Mandi Rates'), Icon: TrendingUp, bg: 'var(--green-tint)', fg: 'var(--primary)', go: () => onNavigate?.('bazaar', { tab: 'mandi' }) },
+    { label: t('कृषि बाज़ार', 'Bazaar'), Icon: Store, bg: 'var(--peach)', fg: 'var(--warning)', go: () => onNavigate?.('bazaar', { tab: 'bazaar' }) },
+    { label: t('नज़दीकी डीलर', 'Dealers'), Icon: Store, bg: 'var(--sky-card)', fg: 'var(--info)', go: () => onNavigate?.('dealers') },
+    { label: t('सरकारी योजनाएँ', 'Schemes'), Icon: Landmark, bg: 'var(--yellow-card)', fg: 'var(--warning)', go: () => onNavigate?.('schemes') },
+    { label: t('Ram Agro AI', 'Ram Agro AI'), Icon: Sparkles, bg: 'var(--green-tint)', fg: 'var(--primary)', go: () => onNavigate?.('agrigpt') },
+    { label: t('लेख व समाचार', 'Articles'), Icon: BookOpen, bg: 'var(--sky-card)', fg: 'var(--info)', go: () => onNavigate?.('articles') },
+    { label: t('रिपोर्ट्स', 'Reports'), Icon: FileText, bg: 'var(--green-tint)', fg: 'var(--primary)', go: () => onNavigate?.('reports') },
+    { label: t('मौसम विवरण', 'Weather'), Icon: Sun, bg: 'var(--yellow-card)', fg: 'var(--warning)', go: () => onNavigate?.('weather') },
+    { label: t('सूचनाएँ', 'Alerts'), Icon: Bell, bg: 'var(--sky-card)', fg: 'var(--info)', go: () => onNavigate?.('notifications') },
+  ];
 
   return (
     <div className="stack screen-in">
-      <AppHeader title={t('प्रोफ़ाइल व सेटिंग्स', 'Profile & Settings')} onBack={onBack} />
+      <AppHeader title={t('प्रोफ़ाइल व सभी सेवाएँ', 'Profile & All Features')} onBack={onBack} />
 
-      {/* Farmer Profile Card */}
-      <section className="ra-card mint row" style={{ gap: 12 }}>
-        <div
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 99,
-            background: 'var(--primary)',
-            color: '#FFFFFF',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 20,
-            fontWeight: 700,
-            flexShrink: 0,
-          }}
-        >
-          {(farmerName || 'क')[0]}
+      {/* Farmer Profile Hero Card */}
+      <section className="ra-card mint stack-sm">
+        <div className="row" style={{ gap: 12 }}>
+          <div
+            style={{
+              width: 54,
+              height: 54,
+              borderRadius: 99,
+              background: 'var(--primary)',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 22,
+              fontWeight: 700,
+              flexShrink: 0,
+            }}
+          >
+            {(farmerName || 'क')[0]}
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="ra-card-title" style={{ fontSize: 16.5 }}>{farmerName || t('किसान भाई', 'Farmer')}</div>
+            <div className="ra-meta row" style={{ gap: 4, marginTop: 2 }}>
+              <MapPin size={12} /> <span className="truncate">{locationName}</span>
+            </div>
+          </div>
+          <StatusBadge tone="success">{t('100% मुफ़्त', 'Free')}</StatusBadge>
         </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="ra-card-title" style={{ fontSize: 16 }}>{farmerName || t('किसान भाई', 'Farmer')}</div>
-          <div className="ra-meta">{t('ऑफ़लाइन-प्रथम किसान खाता · 100% मुफ़्त', 'Offline-First Farmer Profile · 100% Free')}</div>
+
+        {/* 3-Column Quick Stats */}
+        <div className="grid-3" style={{ textAlign: 'center' }}>
+          <div className="ra-card" style={{ padding: 8, borderRadius: 12 }}>
+            <div className="tabular" style={{ fontSize: 16, fontWeight: 700, color: 'var(--primary)' }}>{savedFarmsCount}</div>
+            <div className="ra-meta" style={{ fontSize: 11 }}>{t('सहेजे खेत', 'Farms')}</div>
+          </div>
+          <div className="ra-card" style={{ padding: 8, borderRadius: 12 }}>
+            <div className="tabular" style={{ fontSize: 16, fontWeight: 700, color: 'var(--primary)' }}>{reportsCount}</div>
+            <div className="ra-meta" style={{ fontSize: 11 }}>{t('जाँच रिपोर्ट', 'Reports')}</div>
+          </div>
+          <div className="ra-card" style={{ padding: 8, borderRadius: 12 }}>
+            <div className="tabular" style={{ fontSize: 14, fontWeight: 700, color: 'var(--info)' }}>{nimKey ? 'NIM + FAQ' : 'Offline'}</div>
+            <div className="ra-meta" style={{ fontSize: 11 }}>{t('AI मोड', 'AI Mode')}</div>
+          </div>
         </div>
       </section>
 
-      {/* Theme Selector (Light / Dark / System) */}
+      {/* ALL APP FEATURES DIRECTORY */}
+      <section className="stack-xs">
+        <div className="ra-card-title" style={{ fontSize: 15.5 }}>{t('ऐप के सभी फीचर्स (16 सेवाएँ)', 'All App Features (16)')}</div>
+        <div className="ra-services-grid">
+          {allFeatures.map(({ label, Icon, bg, fg, go }) => (
+            <button key={label} onClick={go} className="btn-reset ra-service-tile">
+              <div className="ra-service-icon" style={{ background: bg, color: fg, borderRadius: 12 }}>
+                <Icon size={20} />
+              </div>
+              <span className="ra-service-lbl">{label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Personal Info & Theme */}
       <section className="ra-card stack-sm">
-        <div className="ra-card-title">{t('ऐप थीम', 'Appearance')}</div>
+        <div className="ra-card-title">{t('ऐप थीम व व्यक्तिगत जानकारी', 'Theme & Personal Info')}</div>
         <div className="ra-seg three">
           <button className={mode === 'light' ? 'active' : ''} onClick={() => setMode('light')}><span className="row" style={{ justifyContent: 'center', gap: 4 }}><Sun size={14} /> {t('लाइट', 'Light')}</span></button>
           <button className={mode === 'dark' ? 'active' : ''} onClick={() => setMode('dark')}><span className="row" style={{ justifyContent: 'center', gap: 4 }}><Moon size={14} /> {t('डार्क', 'Dark')}</span></button>
           <button className={mode === 'system' ? 'active' : ''} onClick={() => setMode('system')}><span className="row" style={{ justifyContent: 'center', gap: 4 }}><Monitor size={14} /> {t('सिस्टम', 'Auto')}</span></button>
         </div>
-      </section>
-
-      {/* Personal Info & Language */}
-      <section className="ra-card stack-sm">
         <div className="row-between">
           <span className="row" style={{ fontWeight: 600 }}><Globe size={17} /> {t('भाषा', 'Language')}</span>
           <button onClick={onToggleLang} className="btn-reset ra-chip active">{lang === 'en' ? 'English → हिंदी' : 'हिंदी → English'}</button>
@@ -182,35 +283,76 @@ export function ProfileScreen({ lang, onToggleLang, farmerName, setFarmerName, h
           <label className="ra-label">{t('आपका नाम', 'Farmer Name')}</label>
           <input className="ra-input" value={nameInput} onChange={(e) => setNameInput(e.target.value)} />
         </div>
-        <PrimaryButton onClick={saveSettings}>{t('सेव करें', 'Save Settings')}</PrimaryButton>
+        <PrimaryButton onClick={saveSettings}>{t('प्रोफ़ाइल सेव करें', 'Save Profile')}</PrimaryButton>
       </section>
 
-      {/* Collapsible Advanced / Developer Settings */}
-      <section className="ra-card stack-xs">
+      {/* ADMIN DASHBOARD — NVIDIA NIM API Key & Backend URL */}
+      <section className="ra-card stack-xs" style={{ borderColor: showAdmin ? 'var(--primary)' : 'var(--divider)' }}>
         <button
-          onClick={() => setShowAdvanced((v) => !v)}
+          onClick={() => setShowAdmin((v) => !v)}
           className="btn-reset row-between"
           style={{ width: '100%', padding: '2px 0' }}
         >
-          <span className="row" style={{ gap: 6, fontWeight: 600, fontSize: 14 }}>
-            <ShieldCheck size={17} color="var(--primary)" />
-            {t('उन्नत सेटिंग्स (Advanced)', 'Advanced Settings')}
+          <span className="row" style={{ gap: 8, fontWeight: 600, fontSize: 14.5 }}>
+            <span style={{ width: 30, height: 30, borderRadius: 99, background: 'var(--sky-card)', color: 'var(--info)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <KeyRound size={15} />
+            </span>
+            {t('एडमिन डैशबोर्ड (API Key व मॉडल)', 'Admin Dashboard (API Key & Model)')}
           </span>
-          <span className="ra-meta">{showAdvanced ? t('छुपाएँ', 'Hide') : t('खोलें', 'Show')}</span>
+          <StatusBadge tone={nimKey ? 'success' : 'neutral'}>{showAdmin ? t('बंद करें', 'Hide') : t('खोलें', 'Open')}</StatusBadge>
         </button>
 
-        {showAdvanced && (
-          <div className="stack-xs" style={{ paddingTop: 8, borderTop: '1px solid var(--divider)' }}>
+        {showAdmin && (
+          <div className="stack-sm" style={{ paddingTop: 10, borderTop: '1px solid var(--divider)' }}>
             <div>
-              <label className="ra-label">{t('Backend URL (वैकल्पिक — Cloudflare Worker / D1)', 'Backend URL (Optional — Cloudflare Worker)')}</label>
+              <label className="ra-label">{t('NVIDIA NIM API Key (Dev/Test केवल आपके फ़ोन में सेव)', 'NVIDIA NIM API Key (Stored locally on device)')}</label>
+              <div className="row" style={{ gap: 6 }}>
+                <input
+                  type={showKey ? 'text' : 'password'}
+                  className="ra-input"
+                  placeholder="nvapi-..."
+                  value={nimKey}
+                  onChange={(e) => setNimKey(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKey((s) => !s)}
+                  className="btn-reset ra-icon-btn"
+                  style={{ background: 'var(--surface-2)', borderRadius: 10 }}
+                  aria-label="Toggle API key visibility"
+                >
+                  {showKey ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="ra-label">{t('NVIDIA NIM मॉडल चुनें', 'Select NVIDIA NIM Model')}</label>
+              <select className="ra-select" value={nimModel} onChange={(e) => setNimModel(e.target.value)}>
+                <option value="nvidia/nemotron-nano-12b-v2-vl">Nemotron Nano 12B v2 VL (Vision)</option>
+                <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning">Nemotron 3 Nano Omni 30B</option>
+                <option value="nvidia/nemotron-3_5-super-vl-120b-a12b">Nemotron 3.5 Super VL 120B</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="ra-label">{t('Backend / Cloudflare Worker URL (वैकल्पिक)', 'Backend / Cloudflare Worker URL (Optional)')}</label>
               <input className="ra-input" placeholder="https://ram-agro-worker.workers.dev" value={backendInput} onChange={(e) => setBackendInput(e.target.value)} />
             </div>
-            <div className="ra-row-item"><span className="ra-card-sub">KCC / ICAR Offline FAQ (Dexie)</span><StatusBadge tone="success">Offline Live</StatusBadge></div>
-            <div className="ra-row-item"><span className="ra-card-sub">MET Norway (+ Open-Meteo)</span><StatusBadge tone="success">Public Free</StatusBadge></div>
-            <div className="ra-row-item"><span className="ra-card-sub">OpenStreetMap + Turf.js</span><StatusBadge tone="success">Free</StatusBadge></div>
-            <div className="ra-row-item"><span className="ra-card-sub">SoilGrids + NASA POWER</span><StatusBadge tone="info">Estimates</StatusBadge></div>
-            <div className="ra-row-item"><span className="ra-card-sub">Backend / DB</span><StatusBadge tone={health?.mongo === 'connected' ? 'success' : 'warning'}>{health?.mongo === 'connected' ? 'Connected' : 'Local Dexie'}</StatusBadge></div>
-            <div className="ra-row-item"><span className="ra-card-sub">NVIDIA NIM</span><StatusBadge tone="warning">Dev/Test Only</StatusBadge></div>
+
+            <div className="grid-2">
+              <PrimaryButton variant="outline" compact onClick={clearNimKey}>{t('Key हटाएँ', 'Clear Key')}</PrimaryButton>
+              <PrimaryButton compact onClick={saveSettings}>{t('API सेव करें', 'Save API')}</PrimaryButton>
+            </div>
+
+            <div className="stack-xs" style={{ paddingTop: 6, borderTop: '1px dashed var(--divider)' }}>
+              <div className="row" style={{ gap: 6 }}><ShieldCheck size={15} color="var(--primary)" /><span className="ra-card-title" style={{ fontSize: 13 }}>{t('डेटा स्रोत स्थिति', 'Data Sources Status')}</span></div>
+              <div className="ra-row-item"><span className="ra-card-sub">KCC / ICAR Offline FAQ (Dexie)</span><StatusBadge tone="success">Offline Live</StatusBadge></div>
+              <div className="ra-row-item"><span className="ra-card-sub">MET Norway (+ Open-Meteo)</span><StatusBadge tone="success">Public Free</StatusBadge></div>
+              <div className="ra-row-item"><span className="ra-card-sub">OpenStreetMap + Turf.js</span><StatusBadge tone="success">Free</StatusBadge></div>
+              <div className="ra-row-item"><span className="ra-card-sub">Backend / DB</span><StatusBadge tone={health?.mongo === 'connected' ? 'success' : 'warning'}>{health?.mongo === 'connected' ? 'Connected' : 'Local Dexie'}</StatusBadge></div>
+              <div className="ra-row-item"><span className="ra-card-sub">NVIDIA NIM</span><StatusBadge tone={nimKey ? 'success' : 'warning'}>{nimKey ? 'Key Saved (Dev)' : 'Not Set'}</StatusBadge></div>
+            </div>
           </div>
         )}
       </section>

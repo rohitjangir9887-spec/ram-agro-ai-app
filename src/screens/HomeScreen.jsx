@@ -35,10 +35,10 @@ import {
   WeatherHorizonArt,
   NaturalLeafSvg,
 } from '../components/AgriIcons';
-import { Sprout } from 'lucide-react';
+import { Sprout, Map as MapIcon, Sparkles } from 'lucide-react';
 import { SectionHeader, StatusBadge, AudioControls } from '../components/ui/UiKit';
 import { buildHonestWeatherSummary } from '../services/zeroCostApis';
-import { speakHindi, stopSpeaking } from '../services/api';
+import { speakHindi, stopSpeaking, getNimConfig } from '../services/api';
 
 export default function HomeScreen({
   lang,
@@ -130,18 +130,18 @@ export default function HomeScreen({
           <span className="ra-brand-title truncate">Ram Agro AI</span>
         </div>
         <div className="ra-header-actions">
+          <button onClick={() => onNavigate('map')} className="btn-reset ra-icon-btn" aria-label={t('खेत नक्शा', 'Live Map')} title={t('लाइव मैप', 'Live Map')}>
+            <MapIcon size={19} color="var(--primary)" />
+          </button>
           <button onClick={() => onNavigate('search')} className="btn-reset ra-icon-btn" aria-label={t('खोजें', 'Search')}>
-            <Search size={20} />
+            <Search size={19} />
           </button>
           <button onClick={onToggleLang} className="btn-reset ra-lang-pill" aria-label="Language">
             {lang === 'en' ? 'हिं' : 'EN'}
           </button>
           <button onClick={() => onNavigate('notifications')} className="btn-reset ra-icon-btn" aria-label={t('सूचनाएँ', 'Notifications')}>
-            <Bell size={20} />
+            <Bell size={19} />
             {unreadCount > 0 && <span className="ra-dot" />}
-          </button>
-          <button onClick={() => onNavigate('profile')} className="btn-reset ra-icon-btn" aria-label={t('प्रोफ़ाइल', 'Profile')}>
-            <User size={20} />
           </button>
         </div>
       </header>
@@ -512,12 +512,40 @@ export default function HomeScreen({
         </div>
       </section>
 
-      {/* SECTION 9 — COMPACT AGRIGPT / KCC FAQ COMPOSER (No giant floating robot!) */}
+      {/* SECTION 9 — AI MODEL & FARMER ASSISTANT FEATURE CARD */}
       <section className="ra-card sky stack-xs">
         <div className="row-between">
-          <div className="ra-card-title">{t('खेती सवाल पूछें (KCC / ICAR FAQ)', 'Ask Agri Question (Offline FAQ)')}</div>
-          <button onClick={() => onNavigate('agrigpt')} className="btn-reset ra-section-link">{t('पूरी चैट', 'Full chat')}</button>
+          <div className="row" style={{ gap: 8 }}>
+            <div style={{ width: 32, height: 32, borderRadius: 99, background: 'var(--primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Sparkles size={16} />
+            </div>
+            <div>
+              <div className="ra-card-title" style={{ fontSize: 14.5 }}>{t('Ram Agro AI सलाहकार', 'Ram Agro AI Assistant')}</div>
+              <div className="ra-meta" style={{ fontSize: 11 }}>
+                {getNimConfig().apiKey ? 'NVIDIA NIM + ICAR FAQ' : t('ऑफ़लाइन KCC / ICAR AI मॉडल', 'Offline KCC / ICAR AI Model')}
+              </div>
+            </div>
+          </div>
+          <button onClick={() => onNavigate('agrigpt')} className="btn-reset ra-section-link">{t('चैट खोलें', 'Open AI')}</button>
         </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {[
+            { hi: 'गेहूँ पीला रतुआ', en: 'Wheat yellow rust' },
+            { hi: 'सरसों माहू उपाय', en: 'Mustard aphids' },
+            { hi: 'खाद की सही मात्रा', en: 'Fertilizer dose' },
+          ].map((chip) => (
+            <button
+              key={chip.hi}
+              onClick={() => onNavigate('agrigpt', { question: t(chip.hi, chip.en) })}
+              className="btn-reset ra-chip"
+              style={{ borderRadius: 999, fontSize: 11.5, padding: '5px 10px' }}
+            >
+              {t(chip.hi, chip.en)}
+            </button>
+          ))}
+        </div>
+
         <div className="ra-search">
           <input
             value={aiQuery}

@@ -61,6 +61,24 @@ const DEFAULT_WEATHER = {
   live: false,
 };
 
+class ScreenErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidUpdate(prevProps) { if (prevProps.screenKey !== this.props.screenKey && this.state.error) this.setState({ error: null }); }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="ra-card stack-sm" style={{ margin: 16 }}>
+          <div className="ra-card-title" style={{ color: 'var(--error)' }}>Screen Error</div>
+          <pre style={{ fontSize: 12, whiteSpace: 'pre-wrap', color: 'var(--text-2)' }}>{String(this.state.error?.message || this.state.error)}</pre>
+          <button onClick={() => { this.setState({ error: null }); this.props.onReset?.(); }} className="btn-reset ra-btn primary compact">होम पर जाएँ</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const [onboarded, setOnboarded] = useState(() => localStorage.getItem('ram_agro_onboarded') === '1');
   const [lang, setLang] = useState(() => localStorage.getItem('ram_agro_lang') || 'hi');
@@ -343,6 +361,7 @@ export default function App() {
       {!isOnline && <OfflineBanner lang={lang} />}
 
       <main ref={mainRef} className={`screen-scroll ${screen === 'map' || screen === 'agrigpt' ? 'no-pad' : ''}`}>
+        <ScreenErrorBoundary screenKey={screen} onReset={() => navigate('home')}>
         {screen === 'home' && (
           <HomeScreen
             lang={lang}
@@ -508,7 +527,11 @@ export default function App() {
             onToggleLang={toggleLang}
             farmerName={farmerName}
             setFarmerName={handleSaveFarmerName}
+            locationName={locationName}
+            savedFarmsCount={savedFarms.length}
+            reportsCount={reports.length}
             health={health}
+            onNavigate={navigate}
             onBack={goBack}
             onRefreshHealth={refreshHealth}
             onShowToast={showToast}
@@ -529,6 +552,7 @@ export default function App() {
           />
         )}
         {screen === 'services' && <AllServicesScreen lang={lang} onNavigate={navigate} onBack={goBack} />}
+        </ScreenErrorBoundary>
       </main>
 
       {screen === 'scanner' && (

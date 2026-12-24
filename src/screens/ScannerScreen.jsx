@@ -9,18 +9,23 @@ import {
   RotateCcw,
   Check,
   Loader2,
+  Leaf,
+  Bug,
+  Droplets,
+  Sprout,
+  Search,
 } from 'lucide-react';
-import { scanPlantApi } from '../services/api';
+import { scanPlantApi, getNimConfig } from '../services/api';
 import { db } from '../db/offlineDb';
 import { NaturalLeafSvg } from '../components/AgriIcons';
 import { BottomSheet, PrimaryButton } from '../components/ui/UiKit';
 
 const MODES = [
-  { id: 'disease', hi: 'फ़सल रोग', en: 'Disease' },
-  { id: 'pest', hi: 'कीट', en: 'Pest' },
-  { id: 'nutrient', hi: 'पोषण', en: 'Nutrient' },
-  { id: 'weed', hi: 'खरपतवार', en: 'Weed' },
-  { id: 'plant', hi: 'पौधा पहचान', en: 'Plant ID' },
+  { id: 'disease', hi: 'फ़सल रोग', en: 'Disease', Icon: Leaf },
+  { id: 'pest', hi: 'कीट', en: 'Pest', Icon: Bug },
+  { id: 'nutrient', hi: 'पोषण', en: 'Nutrient', Icon: Droplets },
+  { id: 'weed', hi: 'खरपतवार', en: 'Weed', Icon: Sprout },
+  { id: 'plant', hi: 'पौधा पहचान', en: 'Plant ID', Icon: Search },
 ];
 
 const CROPS = ['गेहूँ', 'सरसों', 'टमाटर', 'प्याज़', 'धान', 'बाजरा', 'कपास', 'चना', 'अन्य / पक्का नहीं'];
@@ -164,50 +169,90 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
       </div>
 
       {/* Top Overlay Bar */}
-      <div style={{ position: 'relative', zIndex: 10, padding: '12px 14px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div className="row-between" style={{ background: 'rgba(16,20,17,0.58)', borderRadius: 14, padding: '4px 8px' }}>
-          <button onClick={() => { stopStream(); onClose(); }} className="btn-reset ra-icon-btn" style={{ color: '#fff' }} aria-label="Back">
-            <ChevronLeft size={22} />
+      <div style={{ position: 'relative', zIndex: 10, padding: '12px 14px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div
+          className="row-between"
+          style={{
+            background: 'rgba(13, 20, 17, 0.72)',
+            backdropFilter: 'blur(8px)',
+            borderRadius: 16,
+            padding: '6px 10px',
+            border: '1px solid rgba(255,255,255,0.12)',
+          }}
+        >
+          <button
+            onClick={() => { stopStream(); onClose(); }}
+            className="btn-reset ra-icon-btn"
+            style={{ color: '#fff', background: 'rgba(255,255,255,0.12)', minWidth: 36, minHeight: 36 }}
+            aria-label="Back"
+          >
+            <ChevronLeft size={21} />
           </button>
-          <span style={{ fontSize: 15, fontWeight: 600 }}>{t('फ़सल स्कैनर', 'Crop Scanner')}</span>
-          <div className="row" style={{ gap: 2 }}>
-            <button onClick={toggleTorch} className="btn-reset ra-icon-btn" style={{ color: '#fff' }} aria-label="Flash">
-              {torch ? <Zap size={19} /> : <ZapOff size={19} />}
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>{t('फ़सल स्कैनर', 'Crop Scanner')}</div>
+            <div style={{ fontSize: 10.5, color: '#A7F3D0', fontWeight: 600 }}>
+              {getNimConfig().apiKey ? 'NVIDIA NIM + ICAR' : t('ऑफ़लाइन ICAR गाइड', 'Offline ICAR Guide')}
+            </div>
+          </div>
+          <div className="row" style={{ gap: 4 }}>
+            <button onClick={toggleTorch} className="btn-reset ra-icon-btn" style={{ color: '#fff', background: 'rgba(255,255,255,0.12)', minWidth: 36, minHeight: 36 }} aria-label="Flash">
+              {torch ? <Zap size={18} /> : <ZapOff size={18} />}
             </button>
-            <button onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} className="btn-reset ra-icon-btn" style={{ color: '#fff' }} aria-label="Switch camera">
-              <SwitchCamera size={19} />
+            <button onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} className="btn-reset ra-icon-btn" style={{ color: '#fff', background: 'rgba(255,255,255,0.12)', minWidth: 36, minHeight: 36 }} aria-label="Switch camera">
+              <SwitchCamera size={18} />
             </button>
           </div>
         </div>
 
-        {/* Mode Selector */}
+        {/* Mode Selector Pills with Icons */}
         {!previewUrl && (
           <div className="ra-chips">
-            {MODES.map((m) => (
-              <button
-                key={m.id}
-                onClick={() => setMode(m.id)}
-                className="btn-reset ra-chip"
-                style={{
-                  background: mode === m.id ? '#176B43' : 'rgba(255,255,255,0.9)',
-                  color: mode === m.id ? '#FFFFFF' : '#181A17',
-                  borderColor: mode === m.id ? '#176B43' : 'transparent',
-                }}
-              >
-                {t(m.hi, m.en)}
-              </button>
-            ))}
+            {MODES.map(({ id, hi, en, Icon }) => {
+              const active = mode === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => setMode(id)}
+                  className="btn-reset ra-chip"
+                  style={{
+                    borderRadius: 999,
+                    background: active ? '#00875A' : 'rgba(255,255,255,0.92)',
+                    color: active ? '#FFFFFF' : '#171717',
+                    borderColor: active ? '#00875A' : 'transparent',
+                    fontWeight: active ? 700 : 500,
+                  }}
+                >
+                  <Icon size={13} />
+                  <span>{t(hi, en)}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Center Focus Brackets */}
-      <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      {/* Center Focus Brackets + Framing Hint */}
+      <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
         {!previewUrl && (
-          <div className="ra-scan-frame">
-            <span className="b tl" /><span className="b tr" /><span className="b bl" /><span className="b br" />
-            <span className="ra-scan-line" />
-          </div>
+          <>
+            <div className="ra-scan-frame">
+              <span className="b tl" /><span className="b tr" /><span className="b bl" /><span className="b br" />
+              <span className="ra-scan-line" />
+            </div>
+            <div
+              style={{
+                background: 'rgba(13, 20, 17, 0.72)',
+                color: '#F1F5F9',
+                padding: '6px 14px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 500,
+                border: '1px solid rgba(255,255,255,0.14)',
+              }}
+            >
+              {t('पत्ती या प्रभावित हिस्से को फ्रेम के बीच रखें', 'Center the leaf or symptom inside the frame')}
+            </div>
+          </>
         )}
       </div>
 
@@ -219,7 +264,7 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
             <label className="ra-label">{t('सही फ़सल चुनें (गलत पहचान रोकने हेतु)', 'Verify Crop')}</label>
             <div className="ra-chips">
               {CROPS.map((c) => (
-                <button key={c} onClick={() => setCrop(c)} className={`btn-reset ra-chip ${crop === c ? 'active' : ''}`}>
+                <button key={c} onClick={() => setCrop(c)} className={`btn-reset ra-chip ${crop === c ? 'active' : ''}`} style={{ borderRadius: 999 }}>
                   {c}
                 </button>
               ))}
@@ -229,7 +274,7 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
             <label className="ra-label">{t('प्रभावित हिस्सा', 'Affected Part')}</label>
             <div className="grid-4">
               {PARTS.map((p) => (
-                <button key={p.id} onClick={() => setPart(p.id)} className={`btn-reset ra-chip ${part === p.id ? 'active' : ''}`} style={{ justifyContent: 'center', padding: '6px 4px' }}>
+                <button key={p.id} onClick={() => setPart(p.id)} className={`btn-reset ra-chip ${part === p.id ? 'active' : ''}`} style={{ justifyContent: 'center', padding: '6px 4px', borderRadius: 999 }}>
                   {t(p.hi, p.en)}
                 </button>
               ))}
@@ -247,23 +292,54 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
       ) : (
         <div style={{ position: 'relative', zIndex: 10 }}>
           {permDenied && (
-            <div style={{ margin: '0 16px 10px', background: 'rgba(24,26,23,0.84)', color: '#fff', borderRadius: 12, padding: '8px 12px', fontSize: 12, textAlign: 'center' }}>
+            <div style={{ margin: '0 16px 10px', background: 'rgba(13,20,17,0.88)', color: '#fff', borderRadius: 12, padding: '8px 12px', fontSize: 12, textAlign: 'center' }}>
               {t('कैमरा अनुमति नहीं मिली — आप गैलरी से फ़ोटो चुन सकते हैं।', 'Camera unavailable — pick a photo from Gallery.')}
             </div>
           )}
-          <div style={{ background: 'var(--surface)', color: 'var(--text)', borderTop: '1px solid var(--border)', padding: '16px 32px calc(22px + env(safe-area-inset-bottom, 0px))', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <button onClick={() => fileRef.current?.click()} className="btn-reset" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 54 }}>
-              <ImageIcon size={22} />
-              <span style={{ fontSize: 11.5, fontWeight: 500 }}>{t('गैलरी', 'Gallery')}</span>
+          <div
+            style={{
+              background: 'var(--surface)',
+              color: 'var(--text)',
+              borderTopLeftRadius: 22,
+              borderTopRightRadius: 22,
+              borderTop: '1px solid var(--divider)',
+              padding: '14px 28px calc(20px + env(safe-area-inset-bottom, 0px))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <button onClick={() => fileRef.current?.click()} className="btn-reset" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 56 }}>
+              <span style={{ width: 42, height: 42, borderRadius: 99, background: 'var(--green-tint)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <ImageIcon size={20} />
+              </span>
+              <span style={{ fontSize: 11.5, fontWeight: 600 }}>{t('गैलरी', 'Gallery')}</span>
             </button>
 
-            <button onClick={capture} className="btn-reset" style={{ width: 66, height: 66, borderRadius: 99, padding: 4, border: '2.5px solid var(--primary)', background: 'var(--surface)' }} aria-label="Capture photo">
-              <div style={{ width: '100%', height: '100%', borderRadius: 99, background: 'var(--primary)' }} />
+            <button
+              onClick={capture}
+              className="btn-reset"
+              style={{
+                width: 70,
+                height: 70,
+                borderRadius: 99,
+                padding: 4,
+                border: '3px solid var(--primary)',
+                background: 'var(--surface)',
+                boxShadow: '0 4px 16px rgba(0, 135, 90, 0.28)',
+              }}
+              aria-label="Capture photo"
+            >
+              <div style={{ width: '100%', height: '100%', borderRadius: 99, background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+                <Leaf size={22} />
+              </div>
             </button>
 
-            <button onClick={() => setTipsOpen(true)} className="btn-reset" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 54 }}>
-              <HelpCircle size={22} />
-              <span style={{ fontSize: 11.5, fontWeight: 500 }}>{t('टिप्स', 'Tips')}</span>
+            <button onClick={() => setTipsOpen(true)} className="btn-reset" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 56 }}>
+              <span style={{ width: 42, height: 42, borderRadius: 99, background: 'var(--sky-card)', color: 'var(--info)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <HelpCircle size={20} />
+              </span>
+              <span style={{ fontSize: 11.5, fontWeight: 600 }}>{t('टिप्स', 'Tips')}</span>
             </button>
           </div>
         </div>

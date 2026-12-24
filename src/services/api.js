@@ -1,6 +1,8 @@
 import { OFFLINE_SCAN_TEMPLATES, CROP_DISEASE_GUIDES } from '../data/agriData';
 
 const BACKEND_KEY = 'ram_agro_backend_url';
+const NIM_KEY = 'ram_agro_nim_key';
+const NIM_MODEL_KEY = 'ram_agro_nim_model';
 
 export function getBackendUrl() {
   return (localStorage.getItem(BACKEND_KEY) || '').trim().replace(/\/$/, '');
@@ -8,6 +10,18 @@ export function getBackendUrl() {
 
 export function setBackendUrl(url) {
   localStorage.setItem(BACKEND_KEY, (url || '').trim().replace(/\/$/, ''));
+}
+
+export function getNimConfig() {
+  return {
+    apiKey: (localStorage.getItem(NIM_KEY) || '').trim(),
+    model: (localStorage.getItem(NIM_MODEL_KEY) || 'nvidia/nemotron-nano-12b-v2-vl').trim(),
+  };
+}
+
+export function setNimConfig({ apiKey, model }) {
+  if (apiKey !== undefined) localStorage.setItem(NIM_KEY, (apiKey || '').trim());
+  if (model !== undefined) localStorage.setItem(NIM_MODEL_KEY, (model || 'nvidia/nemotron-nano-12b-v2-vl').trim());
 }
 
 function apiPath(path) {
