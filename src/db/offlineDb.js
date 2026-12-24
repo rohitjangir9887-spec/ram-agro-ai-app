@@ -26,6 +26,21 @@ db.version(2).stores({
   savedItems: 'key, type, createdAt',
 });
 
+db.version(3).stores({
+  reports: '++id, crop, category, diseaseName, severity, createdAt',
+  plots: '++id, plotCode, name, crop, areaBigha, areaAcre, createdAt',
+  grainLogs: '++id, crop, areaBigha, totalSeeds, seedKg, createdAt',
+  tokens: '++id, tokenCode, crop, dealerName, createdAt',
+  weatherCache: 'key, updatedAt',
+  faq: '++id, crop, topic, keywords',
+  farms: '++id, name, crop, sowingDate, createdAt',
+  calculations: '++id, type, crop, createdAt',
+  notifications: '++id, type, read, createdAt',
+  chats: '++id, sessionId, role, createdAt',
+  savedItems: 'key, type, createdAt',
+  diary: '++id, farmId, crop, activity, date, createdAt',
+});
+
 // Certified KCC / ICAR-aligned Offline FAQ Knowledge Base (₹0, works without internet)
 export const CERTIFIED_FAQ_SEED = [
   {

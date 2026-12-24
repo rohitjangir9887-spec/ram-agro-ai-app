@@ -122,6 +122,7 @@ export function ProfileScreen({ lang, onToggleLang, farmerName, setFarmerName, h
   const { mode, setMode } = useTheme();
   const [nameInput, setNameInput] = useState(farmerName);
   const [backendInput, setBackendInput] = useState(getBackendUrl());
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const saveSettings = () => {
     const clean = nameInput.trim() || 'रोहित';
@@ -136,6 +137,31 @@ export function ProfileScreen({ lang, onToggleLang, farmerName, setFarmerName, h
     <div className="stack screen-in">
       <AppHeader title={t('प्रोफ़ाइल व सेटिंग्स', 'Profile & Settings')} onBack={onBack} />
 
+      {/* Farmer Profile Card */}
+      <section className="ra-card mint row" style={{ gap: 12 }}>
+        <div
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: 99,
+            background: 'var(--primary)',
+            color: '#FFFFFF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 20,
+            fontWeight: 700,
+            flexShrink: 0,
+          }}
+        >
+          {(farmerName || 'क')[0]}
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="ra-card-title" style={{ fontSize: 16 }}>{farmerName || t('किसान भाई', 'Farmer')}</div>
+          <div className="ra-meta">{t('ऑफ़लाइन-प्रथम किसान खाता · 100% मुफ़्त', 'Offline-First Farmer Profile · 100% Free')}</div>
+        </div>
+      </section>
+
       {/* Theme Selector (Light / Dark / System) */}
       <section className="ra-card stack-sm">
         <div className="ra-card-title">{t('ऐप थीम', 'Appearance')}</div>
@@ -146,7 +172,7 @@ export function ProfileScreen({ lang, onToggleLang, farmerName, setFarmerName, h
         </div>
       </section>
 
-      {/* Language & Profile */}
+      {/* Personal Info & Language */}
       <section className="ra-card stack-sm">
         <div className="row-between">
           <span className="row" style={{ fontWeight: 600 }}><Globe size={17} /> {t('भाषा', 'Language')}</span>
@@ -156,27 +182,42 @@ export function ProfileScreen({ lang, onToggleLang, farmerName, setFarmerName, h
           <label className="ra-label">{t('आपका नाम', 'Farmer Name')}</label>
           <input className="ra-input" value={nameInput} onChange={(e) => setNameInput(e.target.value)} />
         </div>
-        <div>
-          <label className="ra-label">{t('Backend URL (वैकल्पिक — Cloudflare Worker / D1)', 'Backend URL (Optional — Cloudflare Worker)')}</label>
-          <input className="ra-input" placeholder="https://ram-agro-worker.workers.dev" value={backendInput} onChange={(e) => setBackendInput(e.target.value)} />
-        </div>
         <PrimaryButton onClick={saveSettings}>{t('सेव करें', 'Save Settings')}</PrimaryButton>
       </section>
 
-      {/* Free Data Sources Status */}
+      {/* Collapsible Advanced / Developer Settings */}
       <section className="ra-card stack-xs">
-        <div className="row" style={{ gap: 6, marginBottom: 4 }}><ShieldCheck size={17} color="var(--primary)" /><span className="ra-card-title">{t('₹0-First डेटा स्रोत स्थिति', 'Data Sources Status')}</span></div>
-        <div className="ra-row-item"><span className="ra-card-sub">KCC / ICAR Offline FAQ (Dexie)</span><StatusBadge tone="success">Offline Live</StatusBadge></div>
-        <div className="ra-row-item"><span className="ra-card-sub">MET Norway (+ Open-Meteo)</span><StatusBadge tone="success">Public Free</StatusBadge></div>
-        <div className="ra-row-item"><span className="ra-card-sub">OpenStreetMap + Turf.js</span><StatusBadge tone="success">Free</StatusBadge></div>
-        <div className="ra-row-item"><span className="ra-card-sub">SoilGrids + NASA POWER</span><StatusBadge tone="info">Estimates</StatusBadge></div>
-        <div className="ra-row-item"><span className="ra-card-sub">Backend / DB</span><StatusBadge tone={health?.mongo === 'connected' ? 'success' : 'warning'}>{health?.mongo === 'connected' ? 'Connected' : 'Local Dexie'}</StatusBadge></div>
-        <div className="ra-row-item"><span className="ra-card-sub">NVIDIA NIM</span><StatusBadge tone="warning">Dev/Test Only</StatusBadge></div>
+        <button
+          onClick={() => setShowAdvanced((v) => !v)}
+          className="btn-reset row-between"
+          style={{ width: '100%', padding: '2px 0' }}
+        >
+          <span className="row" style={{ gap: 6, fontWeight: 600, fontSize: 14 }}>
+            <ShieldCheck size={17} color="var(--primary)" />
+            {t('उन्नत सेटिंग्स (Advanced)', 'Advanced Settings')}
+          </span>
+          <span className="ra-meta">{showAdvanced ? t('छुपाएँ', 'Hide') : t('खोलें', 'Show')}</span>
+        </button>
+
+        {showAdvanced && (
+          <div className="stack-xs" style={{ paddingTop: 8, borderTop: '1px solid var(--divider)' }}>
+            <div>
+              <label className="ra-label">{t('Backend URL (वैकल्पिक — Cloudflare Worker / D1)', 'Backend URL (Optional — Cloudflare Worker)')}</label>
+              <input className="ra-input" placeholder="https://ram-agro-worker.workers.dev" value={backendInput} onChange={(e) => setBackendInput(e.target.value)} />
+            </div>
+            <div className="ra-row-item"><span className="ra-card-sub">KCC / ICAR Offline FAQ (Dexie)</span><StatusBadge tone="success">Offline Live</StatusBadge></div>
+            <div className="ra-row-item"><span className="ra-card-sub">MET Norway (+ Open-Meteo)</span><StatusBadge tone="success">Public Free</StatusBadge></div>
+            <div className="ra-row-item"><span className="ra-card-sub">OpenStreetMap + Turf.js</span><StatusBadge tone="success">Free</StatusBadge></div>
+            <div className="ra-row-item"><span className="ra-card-sub">SoilGrids + NASA POWER</span><StatusBadge tone="info">Estimates</StatusBadge></div>
+            <div className="ra-row-item"><span className="ra-card-sub">Backend / DB</span><StatusBadge tone={health?.mongo === 'connected' ? 'success' : 'warning'}>{health?.mongo === 'connected' ? 'Connected' : 'Local Dexie'}</StatusBadge></div>
+            <div className="ra-row-item"><span className="ra-card-sub">NVIDIA NIM</span><StatusBadge tone="warning">Dev/Test Only</StatusBadge></div>
+          </div>
+        )}
       </section>
 
       <div className="ra-card sand row" style={{ gap: 8 }}>
         <Info size={16} color="var(--text-2)" />
-        <span className="ra-meta">Ram Agro AI v2.0.0 · Package: com.ramagro.ai · 100% Free Offline-First</span>
+        <span className="ra-meta">Ram Agro AI v3.0.0 · Package: com.ramagro.ai · 100% Free</span>
       </div>
     </div>
   );

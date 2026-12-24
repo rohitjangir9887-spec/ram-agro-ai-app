@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -147,7 +148,7 @@ export function EmptyState({ icon, title, desc, actionLabel, onAction }) {
 
 export function BottomSheet({ open, onClose, title, children }) {
   if (!open) return null;
-  return (
+  return createPortal(
     <div className="ra-backdrop" onClick={onClose}>
       <div className="ra-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="ra-sheet-handle" />
@@ -159,13 +160,14 @@ export function BottomSheet({ open, onClose, title, children }) {
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 export function ConfirmDialog({ open, title, message, confirmLabel = 'हटाएँ', cancelLabel = 'रद्द करें', onConfirm, onCancel }) {
   if (!open) return null;
-  return (
+  return createPortal(
     <div className="ra-backdrop center" onClick={onCancel}>
       <div className="ra-dialog stack-sm" onClick={(e) => e.stopPropagation()}>
         <h3 className="ra-card-title" style={{ fontSize: 16 }}>{title}</h3>
@@ -175,7 +177,8 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'हटा�
           <PrimaryButton variant="danger" compact onClick={onConfirm}>{confirmLabel}</PrimaryButton>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

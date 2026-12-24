@@ -1,17 +1,27 @@
-import React, { useState } from 'react';
-import { Plus, Trash2, MapPin, Calculator } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Plus, Trash2, MapPin, Calculator, BookOpen } from 'lucide-react';
 import { AppHeader, ConfirmDialog, EmptyState, PrimaryButton, StatusBadge } from '../components/ui/UiKit';
 import { FarmBoundaryIcon, WheatIcon } from '../components/AgriIcons';
 import { db } from '../db/offlineDb';
 
 export default function MyFarmsScreen({ lang, farms, setFarms, onBack, onOpenMapMeasure, onOpenCalc, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
+  const [tab, setTab] = useState('farms');
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
   const [crop, setCrop] = useState('गेहूँ');
   const [bigha, setBigha] = useState('2');
   const [sowingDate, setSowingDate] = useState('');
   const [deleteId, setDeleteId] = useState(null);
+
+  // Farm Diary state (Dexie v3 `db.diary`)
+  const [diary, setDiary] = useState([]);
+  const [activity, setActivity] = useState('सिंचाई (Irrigation)');
+  const [diaryNote, setDiaryNote] = useState('');
+
+  useEffect(() => {
+    db.diary.orderBy('id').reverse().toArray().then(setDiary).catch(() => {});
+  }, []);
 
   const addFarm = async () => {
     const cleanName = name.trim() || `${t('मेरा खेत', 'My Farm')} ${farms.length + 1}`;
@@ -39,88 +49,174 @@ export default function MyFarmsScreen({ lang, farms, setFarms, onBack, onOpenMap
     onShowToast(t('खेत हटाया गया', 'Farm deleted'));
   };
 
+  const addDiaryEntry = async () => {
+    const entry = {
+      farmId: farms[0]?.id || 0,
+      crop: farms[0]?.crop || crop,
+      activity,
+      note: diaryNote.trim() || activity,
+      date: new Date().toISOString().slice(0, 10),
+      createdAt: new Date().toISOString(),
+    };
+    const id = await db.diary.add(entry).catch(() => Date.now());
+    setDiary((prev) => [{ ...entry, id }, ...prev]);
+    setDiaryNote('');
+    onShowToast(t('डायरी में दर्ज हो गया', 'Diary entry saved'));
+  };
+
+  const deleteDiaryEntry = async (id) => {
+    await db.diary.delete(id).catch(() => {});
+    setDiary((prev) => prev.filter((d) => d.id !== id));
+  };
+
   return (
-    <div className="stack screen-in">
+    <div className="stack-sm screen-in">
       <AppHeader
-        title={t('मेरा खेत व फसलें', 'My Farms & Crops')}
+        title={t('मेरा खेत व डायरी', 'My Farms & Diary')}
         onBack={onBack}
         right={
-          <button onClick={() => setShowAdd((v) => !v)} className="btn-reset ra-icon-btn" aria-label="Add farm">
-            <Plus size={21} />
-          </button>
+          tab === 'farms' && (
+            <button onClick={() => setShowAdd((v) => !v)} className="btn-reset ra-icon-btn" aria-label="Add farm">
+              <Plus size={21} />
+            </button>
+          )
         }
       />
 
-      {showAdd && (
-        <section className="ra-card sage stack-sm">
-          <div className="ra-card-title">{t('नया खेत जोड़ें', 'Add New Farm')}</div>
-          <input className="ra-input" placeholder={t('खेत का नाम (जैसे पूर्वी खेत)', 'Farm name')} value={name} onChange={(e) => setName(e.target.value)} />
-          <div className="grid-2">
-            <div>
-              <label className="ra-label">{t('फ़सल', 'Crop')}</label>
-              <select className="ra-select" value={crop} onChange={(e) => setCrop(e.target.value)}>
-                <option>गेहूँ</option><option>सरसों</option><option>टमाटर</option><option>प्याज़</option><option>धान</option><option>बाजरा</option><option>चना</option><option>कपास</option>
-              </select>
-            </div>
-            <div>
-              <label className="ra-label">{t('क्षेत्रफल (बीघा)', 'Area (Bigha)')}</label>
-              <input className="ra-input" type="number" step="0.5" min="0.1" value={bigha} onChange={(e) => setBigha(e.target.value)} />
-            </div>
-          </div>
-          <div>
-            <label className="ra-label">{t('बुवाई की तारीख (वैकल्पिक)', 'Sowing Date (Optional)')}</label>
-            <input className="ra-input" type="date" value={sowingDate} onChange={(e) => setSowingDate(e.target.value)} />
-          </div>
-          <PrimaryButton onClick={addFarm}>{t('खेत सेव करें', 'Save Farm')}</PrimaryButton>
-        </section>
-      )}
-
-      <div className="grid-2">
-        <PrimaryButton variant="outline" compact onClick={onOpenMapMeasure}><MapPin size={16} /> {t('GPS से मापें', 'GPS Measure')}</PrimaryButton>
-        <PrimaryButton variant="soft" compact onClick={() => setShowAdd(true)}><Plus size={16} /> {t('हाथ से जोड़ें', 'Add Manually')}</PrimaryButton>
+      <div className="ra-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'farms'} onClick={() => setTab('farms')} className={`ra-tab ${tab === 'farms' ? 'active' : ''}`}>
+          {t('मेरे खेत', 'My Farms')} ({farms.length})
+        </button>
+        <button role="tab" aria-selected={tab === 'diary'} onClick={() => setTab('diary')} className={`ra-tab ${tab === 'diary' ? 'active' : ''}`}>
+          {t('खेत डायरी', 'Farm Diary')} ({diary.length})
+        </button>
       </div>
 
-      {farms.length === 0 ? (
-        <EmptyState
-          icon={<FarmBoundaryIcon size={26} />}
-          title={t('अभी कोई खेत नहीं जुड़ा', 'No farms added yet')}
-          desc={t('खेत की सीमा मापें या फसल व बुवाई तारीख जोड़ें।', 'Measure a boundary or add your crop and sowing date.')}
-          actionLabel={t('पहला खेत जोड़ें', 'Add First Farm')}
-          onAction={() => setShowAdd(true)}
-        />
-      ) : (
-        <div className="stack-sm">
-          {farms.map((f) => {
-            const days = f.sowingDate ? Math.max(0, Math.floor((Date.now() - new Date(f.sowingDate).getTime()) / 86400000)) : null;
-            return (
-              <div key={f.id} className="ra-card stack-sm">
-                <div className="row-between">
-                  <div>
-                    <div className="ra-card-title">{f.name}</div>
-                    <div className="ra-meta tabular">{f.areaBigha} {t('बीघा', 'Bigha')} · {f.areaAcre} {t('एकड़', 'Acre')}</div>
+      {tab === 'farms' && (
+        <>
+          {showAdd && (
+            <section className="ra-card mint stack-sm">
+              <div className="ra-card-title">{t('नया खेत जोड़ें', 'Add New Farm')}</div>
+              <input className="ra-input" placeholder={t('खेत का नाम (जैसे पूर्वी खेत)', 'Farm name')} value={name} onChange={(e) => setName(e.target.value)} />
+              <div className="grid-2">
+                <div>
+                  <label className="ra-label">{t('फ़सल', 'Crop')}</label>
+                  <select className="ra-select" value={crop} onChange={(e) => setCrop(e.target.value)}>
+                    {['गेहूँ', 'सरसों', 'टमाटर', 'प्याज़', 'बाजरा', 'चना', 'धान', 'कपास'].map((c) => <option key={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="ra-label">{t('रकबा (बीघा)', 'Area (Bigha)')}</label>
+                  <input type="number" step="0.25" min="0.1" className="ra-input" value={bigha} onChange={(e) => setBigha(e.target.value)} />
+                </div>
+              </div>
+              <div>
+                <label className="ra-label">{t('बुवाई तिथि (वैकल्पिक)', 'Sowing Date (optional)')}</label>
+                <input type="date" className="ra-input" value={sowingDate} onChange={(e) => setSowingDate(e.target.value)} />
+              </div>
+              <div className="grid-2">
+                <PrimaryButton variant="outline" compact onClick={onOpenMapMeasure}>
+                  <MapPin size={15} /> {t('GPS से मापें', 'Measure GPS')}
+                </PrimaryButton>
+                <PrimaryButton compact onClick={addFarm}>{t('सेव करें', 'Save Farm')}</PrimaryButton>
+              </div>
+            </section>
+          )}
+
+          {farms.length === 0 ? (
+            <EmptyState
+              icon={<FarmBoundaryIcon size={26} />}
+              title={t('अभी कोई खेत सेव नहीं है', 'No farms saved yet')}
+              desc={t('नक्शे से GPS माप कर या ऊपर + से अपना खेत जोड़ें।', 'Measure via GPS map or tap + above to add a farm.')}
+              actionLabel={t('GPS मैप से मापें', 'Measure on Map')}
+              onAction={onOpenMapMeasure}
+            />
+          ) : (
+            <div className="stack-sm">
+              {farms.map((f) => {
+                const days = f.sowingDate ? Math.max(0, Math.floor((Date.now() - new Date(f.sowingDate).getTime()) / 86400000)) : null;
+                return (
+                  <div key={f.id} className="ra-card stack-xs">
+                    <div className="row-between">
+                      <div className="row" style={{ gap: 8 }}>
+                        <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--sage-card)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <WheatIcon size={18} />
+                        </div>
+                        <div>
+                          <div className="ra-card-title">{f.name}</div>
+                          <div className="ra-meta">{f.crop} · {f.areaBigha} {t('बीघा', 'Bigha')} ({f.areaAcre} {t('एकड़', 'ac')})</div>
+                        </div>
+                      </div>
+                      <button onClick={() => setDeleteId(f.id)} className="btn-reset ra-icon-btn" style={{ color: 'var(--error)' }} aria-label="Delete">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                    <div className="row-between" style={{ paddingTop: 6, borderTop: '1px solid var(--divider)' }}>
+                      {days != null ? (
+                        <StatusBadge tone="success">{t(`बुवाई से ${days} दिन`, `Day ${days}`)}</StatusBadge>
+                      ) : (
+                        <span className="ra-meta">{f.source === 'gps' ? t('GPS अनुमान', 'GPS Estimate') : t('मैनुअल दर्ज', 'Manual')}</span>
+                      )}
+                      <button onClick={() => onOpenCalc(f.areaBigha)} className="btn-reset ra-section-link" style={{ fontSize: 12.5 }}>
+                        <Calculator size={14} /> {t('खाद गणना', 'Fertilizer Calc')}
+                      </button>
+                    </div>
                   </div>
-                  <button onClick={() => setDeleteId(f.id)} className="btn-reset ra-icon-btn" style={{ color: 'var(--error)' }} aria-label="Delete">
-                    <Trash2 size={17} />
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === 'diary' && (
+        <div className="stack-sm">
+          <section className="ra-card mint stack-xs">
+            <div className="row" style={{ gap: 6 }}>
+              <BookOpen size={16} color="var(--primary)" />
+              <span className="ra-card-title">{t('खेत कार्य दर्ज करें', 'Log Farm Activity')}</span>
+            </div>
+            <select className="ra-select" value={activity} onChange={(e) => setActivity(e.target.value)}>
+              <option>सिंचाई (Irrigation)</option>
+              <option>खाद / जीवामृत (Fertilizer)</option>
+              <option>कीट / रोग स्प्रे (Spray)</option>
+              <option>निराई-गुड़ाई (Weeding)</option>
+              <option>कटाई (Harvest)</option>
+            </select>
+            <input
+              className="ra-input"
+              placeholder={t('विवरण लिखें (जैसे 20 kg यूरिया / 2 घंटे सिंचाई)...', 'Add notes...')}
+              value={diaryNote}
+              onChange={(e) => setDiaryNote(e.target.value)}
+            />
+            <PrimaryButton compact onClick={addDiaryEntry}>{t('डायरी में जोड़ें', 'Save Entry')}</PrimaryButton>
+          </section>
+
+          {diary.length === 0 ? (
+            <EmptyState icon={<BookOpen size={24} />} title={t('डायरी खाली है', 'No diary entries yet')} />
+          ) : (
+            <div className="stack-xs">
+              {diary.map((d) => (
+                <div key={d.id} className="ra-card row-between" style={{ padding: 12 }}>
+                  <div>
+                    <div className="ra-card-title" style={{ fontSize: 14 }}>{d.activity}</div>
+                    <div className="ra-card-sub">{d.note}</div>
+                    <div className="ra-meta">{d.date} · {d.crop}</div>
+                  </div>
+                  <button onClick={() => deleteDiaryEntry(d.id)} className="btn-reset ra-icon-btn" style={{ color: 'var(--error)' }} aria-label="Delete diary">
+                    <Trash2 size={15} />
                   </button>
                 </div>
-                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <StatusBadge tone="success"><WheatIcon size={12} /> {f.crop}</StatusBadge>
-                  {days != null && <StatusBadge tone="warning">{days} {t('दिन की फसल', 'days old')}</StatusBadge>}
-                  {f.plotCode && <StatusBadge tone="neutral">{f.plotCode}</StatusBadge>}
-                </div>
-                <PrimaryButton variant="outline" compact onClick={() => onOpenCalc(f.areaBigha)}>
-                  <Calculator size={15} /> {t('खाद गणना खोलें', 'Open Fertilizer Calc')}
-                </PrimaryButton>
-              </div>
-            );
-          })}
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       <ConfirmDialog
-        open={deleteId != null}
+        open={!!deleteId}
         title={t('खेत हटाएँ?', 'Delete farm?')}
-        message={t('क्या आप वाकई इस खेत को अपनी ऑफ़लाइन सूची से हटाना चाहते हैं?', 'Remove this farm from your offline list?')}
+        message={t('यह सहेजा गया खेत आपके फ़ोन से हट जाएगा।', 'This saved farm will be removed from your device.')}
         confirmLabel={t('हटाएँ', 'Delete')}
         cancelLabel={t('रद्द करें', 'Cancel')}
         onConfirm={confirmDelete}

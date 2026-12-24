@@ -122,6 +122,38 @@ export default function MarketStoreScreen({
             ))}
           </div>
 
+          {filteredMandi.length > 0 && (() => {
+            const top = filteredMandi.slice(0, 5);
+            const maxP = Math.max(...top.map((x) => x.price), 1);
+            return (
+              <div className="ra-card stack-xs" style={{ padding: 12 }}>
+                <div className="row-between">
+                  <span style={{ fontSize: 12.5, fontWeight: 600 }}>{t('भाव तुलना (₹/क्विंटल)', 'Price Comparison (₹/Q)')}</span>
+                  <span className="ra-meta">{t('शीर्ष 5 फ़सलें', 'Top 5 crops')}</span>
+                </div>
+                <svg viewBox="0 0 320 74" style={{ width: '100%', height: 68 }} aria-label="Mandi price bar chart">
+                  {top.map((item, idx) => {
+                    const barH = Math.max(10, Math.round((item.price / maxP) * 42));
+                    const x = 10 + idx * 62;
+                    const y = 52 - barH;
+                    const color = item.change > 0 ? '#00875A' : item.change < 0 ? '#DC2626' : '#6B7280';
+                    return (
+                      <g key={item.id}>
+                        <rect x={x} y={y} width="42" height={barH} rx="6" fill={color} opacity="0.88" />
+                        <text x={x + 21} y={y - 3} textAnchor="middle" fontSize="9" fontWeight="700" fill="currentColor">
+                          ₹{item.price}
+                        </text>
+                        <text x={x + 21} y="67" textAnchor="middle" fontSize="9" fill="#6B7280">
+                          {item.commodity.split(' ')[0].slice(0, 6)}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+            );
+          })()}
+
           {filteredMandi.length === 0 ? (
             <EmptyState title={t('कोई भाव नहीं मिला', 'No matching mandi rates')} />
           ) : (
@@ -137,6 +169,9 @@ export default function MarketStoreScreen({
                       <button onClick={() => toggleFav(favKey)} className="btn-reset" aria-label="Favorite" style={{ color: isFav ? '#B06000' : 'var(--text-muted)', display: 'flex' }}>
                         <Heart size={15} fill={isFav ? 'currentColor' : 'none'} />
                       </button>
+                      <div style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--green-tint)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <WheatIcon size={15} />
+                      </div>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: 14, fontWeight: 600 }}>{m.commodity}</div>
                         <div className="ra-meta">{m.market} · {m.date}</div>

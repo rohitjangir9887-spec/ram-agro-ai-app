@@ -50,8 +50,8 @@ html, body, #root {
 
 /* Subtle native motion (respecting reduced motion) */
 @keyframes raFadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes raSheetUp {
   from { transform: translateY(24px); opacity: 0.8; }
@@ -145,10 +145,10 @@ html, body, #root {
   border-radius: 99px; background: var(--error); border: 1.5px solid var(--bg);
 }
 
-/* Cards (Modern Card Design 03) */
+/* Cards (Plantix / Agripilot / Material Design 3) */
 .ra-card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--divider);
   border-radius: var(--radius-card);
   padding: 14px;
   box-shadow: var(--shadow-subtle);
@@ -167,6 +167,28 @@ html, body, #root {
 .ra-card-sub { font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
 .ra-meta { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
 
+/* Illustrated Agricultural Landscape Header (Plantix/Agripilot style) */
+.ra-hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  padding: 14px 14px 18px;
+  background: linear-gradient(135deg, #064E3B 0%, #00875A 65%, #0D9488 100%);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-subtle);
+}
+[data-theme="dark"] .ra-hero-banner {
+  background: linear-gradient(135deg, #082F24 0%, #0B4F39 70%, #0E5E54 100%);
+}
+.ra-hero-art {
+  position: absolute;
+  inset: auto 0 0 0;
+  width: 100%;
+  height: 46px;
+  pointer-events: none;
+  opacity: 0.28;
+}
+
 /* Section Header */
 .ra-section-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -178,15 +200,16 @@ html, body, #root {
   display: inline-flex; align-items: center; gap: 2px;
 }
 
-/* Weather Hero Card (Section 2 of Home — first main card!) */
+/* Weather Hero Card */
 .ra-weather-card {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   padding: 14px;
   border: 1px solid var(--wx-clear-border);
   background: var(--wx-clear-bg);
   color: var(--text);
+  box-shadow: var(--shadow-subtle);
 }
 .ra-weather-card.sunny { background: var(--wx-sunny-bg); border-color: var(--wx-sunny-border); }
 .ra-weather-card.cloudy { background: var(--wx-cloudy-bg); border-color: var(--wx-cloudy-border); }

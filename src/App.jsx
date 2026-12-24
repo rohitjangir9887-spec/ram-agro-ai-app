@@ -16,6 +16,7 @@ import ReportsScreen from './screens/ReportsScreen';
 import GrainCalcScreen from './screens/GrainCalcScreen';
 import { DealersScreen, SchemesScreen, ArticlesScreen, ProfileScreen } from './screens/ExtraScreens';
 import { NotificationsScreen, GlobalSearchScreen, AllServicesScreen } from './screens/UtilityScreens';
+import NaturalFarmingScreen from './screens/NaturalFarmingScreen';
 import {
   OFFLINE_MANDI,
   OFFLINE_PRODUCTS,
@@ -346,6 +347,7 @@ export default function App() {
           <HomeScreen
             lang={lang}
             onToggleLang={toggleLang}
+            farmerName={farmerName}
             locationName={locationName}
             weather={weather}
             savedFarms={savedFarms}
@@ -360,6 +362,8 @@ export default function App() {
             onShowToast={showToast}
           />
         )}
+
+        {screen === 'natural' && <NaturalFarmingScreen lang={lang} onBack={goBack} />}
 
         {(screen === 'bazaar' || screen === 'mandi') && (
           <MarketStoreScreen

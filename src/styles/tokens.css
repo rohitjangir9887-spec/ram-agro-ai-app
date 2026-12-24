@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Ram Agro AI — Modern Card Design 03 Semantic Design Tokens
-   Supports: Light (default warm cream), Dark (#101411), System Default
+   Ram Agro AI v3.0 — Plantix / Agripilot / Material Design 3 Tokens
+   Pure White (#FFFFFF) + Emerald (#00875A) + Dark Green (#064E3B) + Mint (#E9F8F0)
    ========================================================================== */
 
 :root,
@@ -8,137 +8,137 @@
   color-scheme: light;
 
   /* Core Surfaces */
-  --bg: #FAF8F1;
+  --bg: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-2: #F5F3EB;
-  --cream: #F8F5E9;
+  --surface-2: #F6F8F7;
+  --cream: #F6F8F7;
 
   /* Typography */
-  --text: #181A17;
-  --text-2: #535951;
-  --text-muted: #687065;
+  --text: #171717;
+  --text-2: #4B5563;
+  --text-muted: #6B7280;
 
-  /* Primary Agriculture Greens */
-  --primary: #176B43;
-  --primary-dark: #124D34;
-  --active-green: #087B50;
-  --green-tint: #E4F2DF;
-  --sage-card: #E2EBCF;
-  --mint-card: #DDF3E8;
-  --pistachio-card: #EAF2D8;
+  /* Primary Emerald Greens */
+  --primary: #00875A;
+  --primary-dark: #064E3B;
+  --active-green: #00875A;
+  --green-tint: #E9F8F0;
+  --sage-card: #E9F8F0;
+  --mint-card: #E9F8F0;
+  --pistachio-card: #ECFDF5;
 
-  /* Warm Pastels */
-  --weather-yellow: #FFE795;
-  --yellow-card: #FFF0B8;
-  --yellow-pale: #FFF6D9;
-  --sand: #F1EBDD;
-  --beige: #F3EEE3;
+  /* Clean Accent Surfaces */
+  --weather-yellow: #FEF3C7;
+  --yellow-card: #FEF9E7;
+  --yellow-pale: #FFFBEB;
+  --sand: #F4F6F8;
+  --beige: #F4F6F8;
 
-  /* Weather & Info */
-  --sky-card: #E2EFF9;
-  --blue-soft: #DDECF8;
-  --info: #225A97;
-  --peach: #FCEADB;
+  /* Sky & Info */
+  --sky-card: #EAF4FF;
+  --blue-soft: #E0F2FE;
+  --info: #0369A1;
+  --peach: #FFF1E6;
 
   /* Action Button */
-  --btn-dark: #1C1D1B;
+  --btn-dark: #064E3B;
   --btn-dark-fg: #FFFFFF;
 
-  /* Lines */
-  --border: #E0E3DA;
-  --divider: #E8E9E2;
+  /* Subtle Hairlines */
+  --border: #E5E7EB;
+  --divider: #F1F5F9;
 
   /* Semantic Status */
-  --success: #18723D;
-  --success-bg: #E5F5E9;
-  --warning: #895000;
-  --warning-bg: #FFF1CF;
-  --error: #B42318;
-  --error-bg: #FDE8E6;
+  --success: #00875A;
+  --success-bg: #E9F8F0;
+  --warning: #B45309;
+  --warning-bg: #FEF3C7;
+  --error: #DC2626;
+  --error-bg: #FEE2E2;
 
   /* Mandi Price Direction */
-  --price-up: #11753F;
-  --price-down: #BD302C;
-  --price-flat: #686D68;
+  --price-up: #00875A;
+  --price-down: #DC2626;
+  --price-flat: #6B7280;
 
   /* Weather State Cards */
-  --wx-clear-bg: #E2EFF9;
-  --wx-clear-border: #CFE1F0;
-  --wx-sunny-bg: #FFF6D9;
-  --wx-sunny-border: #EFE0AE;
-  --wx-cloudy-bg: #E6ECEF;
-  --wx-cloudy-border: #D2DCE0;
-  --wx-rain-bg: #DDECF8;
-  --wx-rain-border: #C5DCEE;
-  --wx-night-bg: #1E2C3A;
-  --wx-night-fg: #F3F6EF;
+  --wx-clear-bg: #EAF4FF;
+  --wx-clear-border: #D0E6FF;
+  --wx-sunny-bg: #FFFBEB;
+  --wx-sunny-border: #FDE68A;
+  --wx-cloudy-bg: #F1F5F9;
+  --wx-cloudy-border: #E2E8F0;
+  --wx-rain-bg: #E0F2FE;
+  --wx-rain-border: #BAE6FD;
+  --wx-night-bg: #0F2922;
+  --wx-night-fg: #F8FAFC;
 
-  /* Elevation (subtle only) */
-  --shadow-subtle: 0 1px 2px rgba(24, 26, 23, 0.04);
-  --shadow-sheet: 0 -4px 18px rgba(24, 26, 23, 0.1);
+  /* Material 3 Elevation */
+  --shadow-subtle: 0 2px 10px rgba(15, 23, 42, 0.05);
+  --shadow-sheet: 0 -6px 24px rgba(15, 23, 42, 0.12);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #101411;
-  --surface: #191F1B;
-  --surface-2: #202822;
-  --cream: #1D241F;
+  --bg: #0D1411;
+  --surface: #141E19;
+  --surface-2: #1B2721;
+  --cream: #17211C;
 
-  --text: #F3F6EF;
-  --text-2: #BEC9BF;
-  --text-muted: #A6B2A8;
+  --text: #F1F5F9;
+  --text-2: #CBD5E1;
+  --text-muted: #94A3B8;
 
-  --primary: #78D6A1;
-  --primary-dark: #5BB885;
-  --active-green: #78D6A1;
-  --green-tint: #223C2C;
-  --sage-card: #223C2C;
-  --mint-card: #1E382A;
-  --pistachio-card: #253827;
+  --primary: #34D399;
+  --primary-dark: #10B981;
+  --active-green: #34D399;
+  --green-tint: #132D23;
+  --sage-card: #132D23;
+  --mint-card: #132D23;
+  --pistachio-card: #153126;
 
-  --weather-yellow: #594D22;
-  --yellow-card: #40391F;
-  --yellow-pale: #332E1C;
-  --sand: #353027;
-  --beige: #2D2922;
+  --weather-yellow: #423615;
+  --yellow-card: #2A2412;
+  --yellow-pale: #241F10;
+  --sand: #1B2420;
+  --beige: #1B2420;
 
-  --sky-card: #203543;
-  --blue-soft: #1D303D;
-  --info: #8AC4F2;
-  --peach: #3B2D24;
+  --sky-card: #15283B;
+  --blue-soft: #132536;
+  --info: #7DD3FC;
+  --peach: #2E2118;
 
-  --btn-dark: #D8F3DE;
-  --btn-dark-fg: #14271A;
+  --btn-dark: #34D399;
+  --btn-dark-fg: #06281E;
 
-  --border: #354139;
-  --divider: #2B352E;
+  --border: #24332C;
+  --divider: #1D2A24;
 
-  --success: #7EE0A5;
-  --success-bg: #1B3626;
-  --warning: #F5C26B;
-  --warning-bg: #3D311B;
-  --error: #F98C86;
-  --error-bg: #40201E;
+  --success: #34D399;
+  --success-bg: #123125;
+  --warning: #FBBF24;
+  --warning-bg: #362910;
+  --error: #F87171;
+  --error-bg: #3B1A1A;
 
-  --price-up: #7EE0A5;
-  --price-down: #F98C86;
-  --price-flat: #A6B2A8;
+  --price-up: #34D399;
+  --price-down: #F87171;
+  --price-flat: #94A3B8;
 
-  --wx-clear-bg: #203543;
-  --wx-clear-border: #304C5E;
-  --wx-sunny-bg: #3D361F;
-  --wx-sunny-border: #52492A;
-  --wx-cloudy-bg: #222B2F;
-  --wx-cloudy-border: #334046;
-  --wx-rain-bg: #1D303D;
-  --wx-rain-border: #2C4658;
-  --wx-night-bg: #141D26;
-  --wx-night-fg: #F3F6EF;
+  --wx-clear-bg: #15283B;
+  --wx-clear-border: #1E3A54;
+  --wx-sunny-bg: #2B2512;
+  --wx-sunny-border: #423819;
+  --wx-cloudy-bg: #1B242A;
+  --wx-cloudy-border: #27343D;
+  --wx-rain-bg: #132536;
+  --wx-rain-border: #1C374F;
+  --wx-night-bg: #091310;
+  --wx-night-fg: #F1F5F9;
 
-  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-sheet: 0 -4px 20px rgba(0, 0, 0, 0.45);
+  --shadow-subtle: 0 2px 12px rgba(0, 0, 0, 0.28);
+  --shadow-sheet: 0 -6px 24px rgba(0, 0, 0, 0.48);
 }
 
 /* Shared Geometry & Spacing Tokens */
@@ -151,10 +151,10 @@
   --space-5: 20px;
   --space-6: 24px;
   --pad-screen: 14px;
-  --radius-card: 16px;
+  --radius-card: 14px;
   --radius-btn: 12px;
   --radius-input: 12px;
-  --radius-sheet: 24px;
+  --radius-sheet: 22px;
   --radius-pill: 999px;
   --header-h: 54px;
   --nav-h: 64px;

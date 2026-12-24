@@ -15,6 +15,7 @@ import {
   MessageSquare,
   FileText,
   Settings,
+  Sprout,
 } from 'lucide-react';
 import { AppHeader, EmptyState, SearchBar, StatusBadge } from '../components/ui/UiKit';
 import { FarmBoundaryIcon, WheatIcon } from '../components/AgriIcons';
@@ -71,6 +72,7 @@ export function GlobalSearchScreen({ lang, mandiItems = [], articles = [], schem
 
   const quickNav = [
     { label: t('फ़सल स्कैनर', 'Crop Scanner'), action: () => onNavigate('scanner') },
+    { label: t('प्राकृतिक खेती (18 उत्पाद)', 'Natural Farming (18)'), action: () => onNavigate('natural') },
     { label: t('खाद गणना (NPK)', 'Fertilizer Calc'), action: () => onNavigate('calculator') },
     { label: t('दाना हिसाब व मिट्टी', 'Seed & Soil Calc'), action: () => onNavigate('grain') },
     { label: t('लाइव खेत मैप', 'Live Farm Map'), action: () => onNavigate('map') },
@@ -138,18 +140,18 @@ export function AllServicesScreen({ lang, onNavigate, onBack }) {
       title: t('फ़सल व खेत प्रबंधन', 'Crop & Farm'),
       items: [
         { label: t('फ़सल स्कैनर', 'Crop Scanner'), Icon: Camera, action: () => onNavigate('scanner') },
-        { label: t('मेरा खेत व फसलें', 'My Farms'), Icon: FarmBoundaryIcon, action: () => onNavigate('farms') },
+        { label: t('मेरा खेत व डायरी', 'My Farms'), Icon: FarmBoundaryIcon, action: () => onNavigate('farms') },
         { label: t('लाइव खेत मैप', 'Live Map'), Icon: FarmBoundaryIcon, action: () => onNavigate('map') },
         { label: t('मौसम विवरण', 'Weather'), Icon: Sun, action: () => onNavigate('weather') },
       ],
     },
     {
-      title: t('गणना व टोकन', 'Calculators & Tools'),
+      title: t('गणना, प्राकृतिक खेती व टोकन', 'Calculators & Natural'),
       items: [
+        { label: t('प्राकृतिक खेती (18)', 'Natural (18)'), Icon: Sprout, action: () => onNavigate('natural') },
         { label: t('खाद गणना (NPK)', 'NPK Calc'), Icon: Calculator, action: () => onNavigate('calculator') },
         { label: t('दाना / मिट्टी / जल', 'Seed & Soil'), Icon: WheatIcon, action: () => onNavigate('grain') },
         { label: t('खाद QR टोकन', 'QR Token'), Icon: QrCode, action: () => onNavigate('token') },
-        { label: t('रिपोर्ट्स व इतिहास', 'Reports'), Icon: FileText, action: () => onNavigate('reports') },
       ],
     },
     {
@@ -162,6 +164,7 @@ export function AllServicesScreen({ lang, onNavigate, onBack }) {
         { label: t('किसान समुदाय', 'Community'), Icon: Users, action: () => onNavigate('community') },
         { label: t('लेख व समाचार', 'Articles'), Icon: BookOpen, action: () => onNavigate('articles') },
         { label: t('AgriGPT (FAQ)', 'AgriGPT FAQ'), Icon: MessageSquare, action: () => onNavigate('agrigpt') },
+        { label: t('रिपोर्ट्स व सेटिंग्स', 'Reports'), Icon: FileText, action: () => onNavigate('reports') },
         { label: t('प्रोफ़ाइल व सेटिंग्स', 'Settings'), Icon: Settings, action: () => onNavigate('profile') },
       ],
     },

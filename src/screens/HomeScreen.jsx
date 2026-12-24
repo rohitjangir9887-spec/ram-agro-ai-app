@@ -35,6 +35,7 @@ import {
   WeatherHorizonArt,
   NaturalLeafSvg,
 } from '../components/AgriIcons';
+import { Sprout } from 'lucide-react';
 import { SectionHeader, StatusBadge, AudioControls } from '../components/ui/UiKit';
 import { buildHonestWeatherSummary } from '../services/zeroCostApis';
 import { speakHindi, stopSpeaking } from '../services/api';
@@ -42,6 +43,7 @@ import { speakHindi, stopSpeaking } from '../services/api';
 export default function HomeScreen({
   lang,
   onToggleLang,
+  farmerName = '',
   locationName,
   weather,
   savedFarms = [],
@@ -144,7 +146,44 @@ export default function HomeScreen({
         </div>
       </header>
 
-      {/* SECTION 2 — LIVE WEATHER DASHBOARD (MUST BE FIRST MAIN SECTION) */}
+      {/* ILLUSTRATED AGRICULTURAL LANDSCAPE HEADER */}
+      <section className="ra-hero-banner" aria-label={t('किसान स्वागत', 'Farmer greeting')}>
+        <svg className="ra-hero-art" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 44 Q85 16 185 38 T400 28 L400 60 L0 60 Z" fill="#FFFFFF" />
+          <path d="M0 52 Q120 26 240 46 T400 40 L400 60 L0 60 Z" fill="#A7F3D0" />
+        </svg>
+        <div className="row-between" style={{ position: 'relative', zIndex: 2 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 16, fontWeight: 700 }} className="truncate">
+              {t(`नमस्ते, ${farmerName || 'किसान'}`, `Namaste, ${farmerName || 'Farmer'}`)}
+            </div>
+            <div style={{ fontSize: 12, opacity: 0.9, marginTop: 2 }} className="row">
+              <MapPin size={12} /> <span className="truncate">{locationName}</span>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigate('natural')}
+            className="btn-reset"
+            style={{
+              background: 'rgba(255,255,255,0.18)',
+              color: '#FFFFFF',
+              padding: '6px 10px',
+              borderRadius: 999,
+              fontSize: 11.5,
+              fontWeight: 600,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              flexShrink: 0,
+            }}
+          >
+            <Sprout size={13} />
+            <span>{t('प्राकृतिक खेती', 'Natural')}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* SECTION 2 — LIVE WEATHER DASHBOARD */}
       <section
         className={`ra-weather-card ${weatherClass}`}
         onClick={() => onNavigate('weather')}
@@ -343,6 +382,24 @@ export default function HomeScreen({
             </button>
           ))}
         </div>
+
+        {/* Natural Farming (18 Products) Highlight Card */}
+        <button
+          onClick={() => onNavigate('natural')}
+          className="btn-reset ra-card mint row-between"
+          style={{ textAlign: 'left', padding: '11px 14px' }}
+        >
+          <div className="row" style={{ gap: 10, minWidth: 0 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--primary)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Sprout size={18} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div className="ra-card-title" style={{ fontSize: 14 }}>{t('प्राकृतिक खेती व देसी खाद (18)', 'Natural Farming (18 Formulations)')}</div>
+              <div className="ra-meta truncate">{t('जीवामृत, नीमास्त्र, पंचगव्य — विधि व मात्रा', 'Jeevamrit, Neemastra, Panchagavya & dosage')}</div>
+            </div>
+          </div>
+          <ChevronRight size={17} color="var(--primary)" />
+        </button>
       </section>
 
       {/* SECTION 5 — MAIN SERVICES (Compact 4x2 Grid) */}
