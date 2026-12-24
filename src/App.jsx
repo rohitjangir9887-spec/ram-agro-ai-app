@@ -343,7 +343,7 @@ export default function App() {
             refreshUnread();
           }}
         />
-        {toast && <div className="ra-toast">{toast}</div>}
+        <Toaster position="top-center" richColors />
       </div>
     );
   }
