@@ -56,10 +56,10 @@ function computeBlurVariance(canvas) {
   }
 }
 
-export default function ScannerScreen({ lang, initialMode = 'auto', initialImage = '', locationName, onClose, onResult, onShowToast }) {
+export default function ScannerScreen({ lang, initialMode = 'auto', initialManualType = 'disease', initialImage = '', locationName, onClose, onResult, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
   const [mode, setMode] = useState(initialMode === 'manual' ? 'manual' : 'auto');
-  const [manualType, setManualType] = useState('disease');
+  const [manualType, setManualType] = useState(initialManualType || 'disease');
   const [crop, setCrop] = useState('गेहूँ');
   const [facing, setFacing] = useState('environment');
   const [torch, setTorch] = useState(false);
@@ -107,6 +107,7 @@ export default function ScannerScreen({ lang, initialMode = 'auto', initialImage
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+          videoRef.current.play?.().catch(() => {});
           setCameraOk(true);
           setPermDenied(false);
         }
@@ -197,6 +198,10 @@ export default function ScannerScreen({ lang, initialMode = 'auto', initialImage
         c.height = img.height;
         c.getContext('2d').drawImage(img, 0, 0);
         setBlurWarning(computeBlurVariance(c) < 65);
+        setPreviewUrl(reader.result);
+      };
+      img.onerror = () => {
+        setBlurWarning(false);
         setPreviewUrl(reader.result);
       };
       img.src = reader.result;
@@ -387,13 +392,18 @@ export default function ScannerScreen({ lang, initialMode = 'auto', initialImage
             <>
               <div>
                 <label className="ra-label">{t('जाँच प्रकार चुनें', 'Detection Type')}</label>
-                <div className="grid-2">
-                  <button onClick={() => setManualType('plant')} className={`btn-reset ra-chip ${manualType === 'plant' ? 'active' : ''}`} style={{ justifyContent: 'center' }}>
-                    {t('पौधा पहचान', 'Plant ID')}
-                  </button>
-                  <button onClick={() => setManualType('disease')} className={`btn-reset ra-chip ${manualType === 'disease' ? 'active' : ''}`} style={{ justifyContent: 'center' }}>
-                    {t('रोग व लक्षण जाँच', 'Disease Detection')}
-                  </button>
+                <div className="ra-chips">
+                  {[
+                    { id: 'plant', hi: 'पौधा पहचान', en: 'Plant ID' },
+                    { id: 'disease', hi: 'रोग', en: 'Disease' },
+                    { id: 'pest', hi: 'कीट', en: 'Pest' },
+                    { id: 'nutrient', hi: 'पोषण कमी', en: 'Nutrient' },
+                    { id: 'weed', hi: 'खरपतवार', en: 'Weed' },
+                  ].map((opt) => (
+                    <button key={opt.id} onClick={() => setManualType(opt.id)} className={`btn-reset ra-chip ${manualType === opt.id ? 'active' : ''}`} style={{ borderRadius: 999 }}>
+                      {t(opt.hi, opt.en)}
+                    </button>
+                  ))}
                 </div>
               </div>
               <div>

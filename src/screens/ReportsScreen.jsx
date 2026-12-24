@@ -23,7 +23,7 @@ const SEV_META = {
   treated: { hi: 'ठीक', en: 'Treated', tone: 'success' },
 };
 
-export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteReport, onShowToast }) {
+export default function ReportsScreen({ lang, reports, onBack, onOpenReport, onDeleteReport, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
   const [tab, setTab] = useState('reports');
   const [q, setQ] = useState('');
@@ -63,6 +63,7 @@ export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteRep
     <div className="stack-sm screen-in">
       <AppHeader
         title={t('सेव रिपोर्ट व इतिहास', 'Reports & History')}
+        onBack={onBack}
         right={
           <StatusBadge tone="success">
             <span className="row" style={{ gap: 4 }}>
@@ -184,7 +185,7 @@ export default function ReportsScreen({ lang, reports, onOpenReport, onDeleteRep
                           {r.diseaseName}
                         </div>
                         <div className="ra-meta truncate" style={{ marginTop: 1 }}>
-                          {r.crop} · {r.location}
+                          {r.crop}{r.location ? ` · ${r.location}` : ''}
                         </div>
                         <div className="row" style={{ gap: 6, marginTop: 4 }}>
                           <StatusBadge tone={sevInfo.tone}>{t(sevInfo.hi, sevInfo.en)}</StatusBadge>

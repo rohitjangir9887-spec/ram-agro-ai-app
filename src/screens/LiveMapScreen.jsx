@@ -99,6 +99,24 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
     });
 
     polyRef.current = L.polygon([], { color: '#00875A', fillColor: '#00875A', fillOpacity: 0.16, weight: 2.5 }).addTo(map);
+    // Draw previously saved farm boundaries from IndexedDB
+    db.farms.toArray().then((saved) => {
+      if (!mapRef.current) return;
+      saved.forEach((f) => {
+        if (Array.isArray(f.points) && f.points.length >= 3) {
+          L.polygon(f.points.map((p) => [p.lat, p.lng]), {
+            color: '#176B45',
+            fillColor: '#176B45',
+            fillOpacity: 0.12,
+            weight: 2,
+            dashArray: '4 4',
+          })
+            .addTo(mapRef.current)
+            .bindPopup(`<b>${f.name || 'Saved Farm'}</b><br/>${f.crop || ''} · ${f.areaBigha || 0} बीघा`);
+        }
+      });
+    }).catch(() => {});
+
     map.on('click', (e) => {
       if (!measureRef.current) return;
       setPoints((prev) => [...prev, { lat: e.latlng.lat, lng: e.latlng.lng }]);
@@ -177,11 +195,11 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
   };
 
   return (
-    <div style={{ position: 'relative', height: 'calc(100dvh - 64px)', minHeight: 580, display: 'flex', flexDirection: 'column' }}>
+    <div style={{ position: 'relative', height: 'calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom, 0px))', minHeight: 540, display: 'flex', flexDirection: 'column' }}>
       <div ref={mapEl} style={{ flex: 1, width: '100%' }} />
 
       {/* Top Controls */}
-      <div style={{ position: 'absolute', top: 12, left: 12, right: 12, zIndex: 500, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ position: 'absolute', top: 'calc(12px + env(safe-area-inset-top, 0px))', left: 12, right: 12, zIndex: 500, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div className="row" style={{ gap: 6 }}>
           <button onClick={onBack} className="btn-reset" style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Back">
             <ChevronLeft size={21} />
@@ -208,7 +226,7 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
       </div>
 
       {/* Right Zoom & GPS Controls */}
-      <div style={{ position: 'absolute', right: 12, top: 124, zIndex: 500, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ position: 'absolute', right: 12, top: 148, zIndex: 500, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <button onClick={() => mapRef.current?.zoomIn()} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Zoom in"><Plus size={18} /></button>
         <button onClick={() => mapRef.current?.zoomOut()} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Zoom out"><Minus size={18} /></button>
         <button onClick={() => mapRef.current?.setView([coords?.lat || 26.9124, coords?.lng || 75.7873], 15)} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="My GPS"><Crosshair size={18} /></button>
@@ -264,13 +282,15 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
               <span className="ra-card-title">{t('नज़दीकी रोग अलर्ट (संदर्भ)', 'Nearby Alerts (Reference)')}</span>
               <StatusBadge tone="neutral">OSM + Turf.js</StatusBadge>
             </div>
-            <div className="ra-card yellow-pale row-between" style={{ padding: '10px 12px' }}>
-              <div>
-                <div style={{ fontSize: 13.5, fontWeight: 600 }}>{OUTBREAK_ALERTS[0].name}</div>
-                <div className="ra-meta">{OUTBREAK_ALERTS[0].village} · {OUTBREAK_ALERTS[0].dist}</div>
+            {OUTBREAK_ALERTS[0] && (
+              <div className="ra-card yellow-pale row-between" style={{ padding: '10px 12px' }}>
+                <div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>{OUTBREAK_ALERTS[0].name}</div>
+                  <div className="ra-meta">{OUTBREAK_ALERTS[0].village} · {OUTBREAK_ALERTS[0].dist}</div>
+                </div>
+                <StatusBadge tone="warning">{t('सावधान', 'Watch')}</StatusBadge>
               </div>
-              <StatusBadge tone="warning">{t('सावधान', 'Watch')}</StatusBadge>
-            </div>
+            )}
             <PrimaryButton onClick={() => setMeasureMode(true)}>{t('खेत की सीमा मापें व Plot QR बनाएँ', 'Measure Farm Boundary & Plot QR')}</PrimaryButton>
           </div>
         )}

@@ -26,7 +26,7 @@ import {
   Download,
   MessageSquare,
 } from 'lucide-react';
-import { AppHeader, AudioControls, PrimaryButton, SearchBar, StatusBadge } from '../components/ui/UiKit';
+import { AppHeader, AudioControls, ConfirmDialog, PrimaryButton, SearchBar, StatusBadge } from '../components/ui/UiKit';
 import { FarmBoundaryIcon, WheatIcon } from '../components/AgriIcons';
 import { postJson, speakHindi, stopSpeaking } from '../services/api';
 import { db } from '../db/offlineDb';
@@ -172,6 +172,7 @@ export function ProfileScreen({
   const { mode, setMode } = useTheme();
   const [nameInput, setNameInput] = useState(farmerName);
   const [feedback, setFeedback] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const savedSchemesCount = (() => {
     try { return JSON.parse(localStorage.getItem('ram_agro_saved_schemes') || '[]').length; } catch { return 0; }
@@ -181,10 +182,30 @@ export function ProfileScreen({
   })();
 
   const saveProfile = () => {
-    const clean = nameInput.trim() || 'रोहित';
+    const clean = nameInput.trim();
     setFarmerName(clean);
     localStorage.setItem('ram_agro_farmer_name', clean);
     onShowToast(t('प्रोफ़ाइल सेव हो गई', 'Profile saved'));
+  };
+
+  const resetAppData = async () => {
+    try {
+      await Promise.all([
+        db.farms.clear(),
+        db.diary.clear(),
+        db.reports.clear(),
+        db.tokens.clear(),
+        db.calculations.clear(),
+        db.chats.clear(),
+      ]);
+      localStorage.removeItem('ram_agro_reports');
+      localStorage.removeItem('ram_agro_onboarded');
+      localStorage.removeItem('ram_agro_saved_schemes');
+      localStorage.removeItem('ram_agro_saved_nat');
+      localStorage.removeItem('ram_agro_harvests');
+    } catch {}
+    setConfirmReset(false);
+    window.location.reload();
   };
 
   const exportAllData = async () => {
@@ -318,8 +339,22 @@ export function ProfileScreen({
 
       <div className="ra-card row" style={{ gap: 8, background: 'var(--surface-2)' }}>
         <Info size={16} color="var(--primary)" />
-        <span className="ra-meta">Ram Agro AI · Package: com.ramagro.ai · 100% Free</span>
+        <span className="ra-meta">Ram Agro AI · v4.0.0 · com.ramagro.ai · 100% Free</span>
       </div>
+
+      <button onClick={() => setConfirmReset(true)} className="btn-reset ra-btn danger compact">
+        {t('स्थानीय डेटा रीसेट करें / परिचय फिर देखें', 'Reset Local Data / Replay Intro')}
+      </button>
+
+      <ConfirmDialog
+        open={confirmReset}
+        title={t('ऐप डेटा रीसेट करें?', 'Reset local app data?')}
+        message={t('इससे इस फ़ोन में सेव सभी स्थानीय खेत, रिपोर्ट और चैट हट जाएंगे। पहले JSON बैकअप ले लें।', 'This clears saved farms, reports, and chats on this device. Export JSON backup first.')}
+        confirmLabel={t('रीसेट करें', 'Reset')}
+        cancelLabel={t('रद्द करें', 'Cancel')}
+        onConfirm={resetAppData}
+        onCancel={() => setConfirmReset(false)}
+      />
     </div>
   );
 }

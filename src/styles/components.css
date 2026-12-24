@@ -109,9 +109,9 @@ html, body, #root {
   position: sticky;
   top: 0;
   z-index: 40;
-  height: var(--header-h);
+  min-height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
   margin: 0 calc(var(--pad-screen) * -1) 10px;
-  padding: 0 var(--pad-screen);
+  padding: env(safe-area-inset-top, 0px) var(--pad-screen) 0;
   background: var(--bg);
   border-bottom: 1px solid var(--divider);
   display: flex;
@@ -125,8 +125,8 @@ html, body, #root {
   background: var(--green-tint); color: var(--primary);
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
-.ra-brand-title { font-size: 19px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; line-height: 1.25; }
-.ra-page-title { font-size: 18px; font-weight: 700; color: var(--text); line-height: 1.3; letter-spacing: -0.015em; }
+.ra-brand-title { font-size: 19px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; line-height: 1.38; }
+.ra-page-title { font-size: 18px; font-weight: 700; color: var(--text); line-height: 1.38; letter-spacing: -0.015em; }
 .ra-header-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 
 .ra-icon-btn {
@@ -214,7 +214,28 @@ html, body, #root {
 .ra-weather-card.sunny { background: var(--wx-sunny-bg); border-color: var(--wx-sunny-border); }
 .ra-weather-card.cloudy { background: var(--wx-cloudy-bg); border-color: var(--wx-cloudy-border); }
 .ra-weather-card.rain { background: var(--wx-rain-bg); border-color: var(--wx-rain-border); }
-.ra-weather-card.night { background: var(--wx-night-bg); color: var(--wx-night-fg); border-color: rgba(255,255,255,0.12); }
+.ra-weather-card.night {
+  background: var(--wx-night-bg);
+  color: var(--wx-night-fg);
+  border-color: rgba(255,255,255,0.14);
+}
+.ra-weather-card.night .ra-wx-metric-lbl { color: rgba(243, 247, 244, 0.78); }
+.ra-weather-card.night .ra-wx-metric-val { color: #F3F7F4; }
+.ra-weather-card.night .ra-wx-metrics { border-top-color: rgba(255, 255, 255, 0.16); }
+.ra-weather-card.night .ra-wx-toggle { background: rgba(255, 255, 255, 0.14); }
+.ra-weather-card.night .ra-wx-toggle button { color: rgba(243, 247, 244, 0.8); }
+.ra-weather-card.night .ra-wx-toggle button.active { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
+.ra-weather-card.night .ra-wx-summary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F3F7F4;
+}
+.ra-weather-card.night .ra-wx-summary p,
+.ra-weather-card.night .ra-wx-summary span,
+.ra-weather-card.night .ra-wx-summary button {
+  color: #E6F3EC !important;
+}
+.ra-weather-card.night .ra-icon-btn { color: #F3F7F4; }
 
 .ra-weather-temp { font-size: 36px; font-weight: 700; line-height: 1.05; letter-spacing: -0.025em; }
 .ra-wx-toggle {
@@ -471,6 +492,7 @@ html, body, #root {
 .ra-scanner {
   position: fixed; inset: 0; max-width: 460px; margin: 0 auto; z-index: 700;
   background: #101411; color: #FFFFFF; display: flex; flex-direction: column; overflow: hidden;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 .ra-scan-frame { position: relative; width: 248px; height: 248px; }
 .ra-scan-frame .b { position: absolute; width: 38px; height: 38px; border: 2.5px solid #FFFFFF; }
@@ -493,32 +515,22 @@ html, body, #root {
 .ra-bubble-user {
   align-self: flex-end; max-width: 82%; background: var(--primary); color: #FFFFFF;
   padding: 10px 13px; border-radius: 14px 14px 4px 14px; font-size: 14px; line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 [data-theme="dark"] .ra-bubble-user { color: #102016; }
 .ra-bubble-bot {
-  align-self: flex-start; max-width: 90%; background: var(--surface); border: 1px solid var(--border);
+  align-self: flex-start; max-width: 92%; background: var(--surface); border: 1px solid var(--border);
   color: var(--text); padding: 11px 13px; border-radius: 14px 14px 14px 4px;
-  font-size: 14px; line-height: 1.55; white-space: pre-wrap; user-select: text;
+  font-size: 14px; line-height: 1.55; user-select: text; overflow-wrap: anywhere;
 }
+.ra-bubble-bot p { margin: 0 0 6px; }
+.ra-bubble-bot p:last-child { margin-bottom: 0; }
+.ra-bubble-bot ul, .ra-bubble-bot ol { padding-left: 18px; margin: 4px 0 6px; }
+.ra-bubble-bot h1, .ra-bubble-bot h2, .ra-bubble-bot h3 { font-size: 14.5px; margin: 6px 0 4px; }
+.ra-bubble-bot table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 12.5px; display: block; overflow-x: auto; }
+.ra-bubble-bot th, .ra-bubble-bot td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; }
+.ra-bubble-bot th { background: var(--surface-2); font-weight: 600; }
 
-/* Toast */
-.ra-toast {
-  position: fixed;
-  bottom: calc(var(--nav-h) + 64px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  background: #1C1D1B;
-  color: #FFFFFF;
-  padding: 10px 16px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 500;
-  z-index: 950;
-  max-width: calc(100% - 28px);
-  text-align: center;
-  white-space: normal;
-  animation: raFadeIn 0.16s ease both;
-}
 .ra-scan-modes {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -533,7 +545,6 @@ html, body, #root {
 @media (max-width: 359px) {
   .ra-scan-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-[data-theme="dark"] .ra-toast { background: #E4F2DF; color: #14271A; }
 
 /* Sticky Cart Bar */
 .ra-cart-bar {
@@ -575,7 +586,7 @@ html, body, #root {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 20px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(28px + env(safe-area-inset-bottom, 0px));
 }
 .ra-onboard-dots { display: flex; justify-content: center; gap: 6px; margin: 16px 0; }
 .ra-onboard-dots span { width: 7px; height: 7px; border-radius: 99px; background: var(--border); }

@@ -196,6 +196,24 @@ export default function AdminScreen({ lang, onBack, onShowToast }) {
           <input className="ra-input" type="number" placeholder="₹ Price" value={newProd.price} onChange={(e) => setNewProd({ ...newProd, price: e.target.value })} />
         </div>
         <PrimaryButton compact onClick={addProduct}><Plus size={15} /> {t('उत्पाद जोड़ें', 'Add Product')}</PrimaryButton>
+        {products.slice(0, 5).map((pr) => (
+          <div key={pr.id} className="ra-row-item">
+            <span className="truncate">{pr.name} · ₹{pr.price}</span>
+            <button onClick={() => delProduct(pr.id)} className="btn-reset" style={{ color: 'var(--error)' }} aria-label="Delete product"><Trash2 size={14} /></button>
+          </div>
+        ))}
+      </section>
+
+      {/* Farmer Feedback */}
+      <section className="ra-card stack-xs">
+        <div className="ra-card-title">{t('किसान सुझाव / फीडबैक', 'Farmer Feedback')} ({(overview?.feedback || []).length})</div>
+        {(overview?.feedback || []).length === 0 ? (
+          <div className="ra-meta">{t('अभी कोई फीडबैक नहीं', 'No feedback submitted yet')}</div>
+        ) : (
+          overview.feedback.slice(0, 6).map((fb) => (
+            <div key={fb.id} className="ra-meta"><strong>{fb.name}:</strong> {fb.message}</div>
+          ))
+        )}
       </section>
 
       {/* Error Logs */}

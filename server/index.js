@@ -99,9 +99,13 @@ function signAdminToken(username) {
 
 function verifyAdminToken(token) {
   if (!token || !token.includes('.')) return null;
-  const [payload, sig] = token.split('.');
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
   const expected = crypto.createHmac('sha256', ADMIN_TOKEN_SECRET).update(payload).digest('base64url');
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (parsed.exp < Date.now() || parsed.role !== 'admin') return null;
@@ -355,9 +359,13 @@ Never fabricate dosages or government scheme payouts; cite sources honestly.${ra
 
 // ---------- 3. Reports, Tokens, Fields ----------
 app.get('/api/reports', async (_req, res) => {
-  if (mongoConnected) {
-    const docs = await ScanReport.find().sort({ createdAt: -1 }).limit(50).lean();
-    return res.json({ ok: true, items: docs.map((d) => ({ ...d, id: d._id })), storage: 'mongodb' });
+  try {
+    if (mongoConnected) {
+      const docs = await ScanReport.find().sort({ createdAt: -1 }).limit(50).lean();
+      return res.json({ ok: true, items: docs.map((d) => ({ ...d, id: d._id })), storage: 'mongodb' });
+    }
+  } catch (err) {
+    logServerError('reports:get', err.message);
   }
   res.json({ ok: true, items: memReports, storage: 'memory' });
 });
@@ -365,9 +373,13 @@ app.get('/api/reports', async (_req, res) => {
 app.post('/api/reports', async (req, res) => {
   const payload = req.body || {};
   if (!payload.diseaseName) return res.status(400).json({ ok: false, error: 'diseaseName required' });
-  if (mongoConnected) {
-    const doc = await ScanReport.create(payload);
-    return res.json({ ok: true, item: { ...doc.toObject(), id: doc._id } });
+  try {
+    if (mongoConnected) {
+      const doc = await ScanReport.create(payload);
+      return res.json({ ok: true, item: { ...doc.toObject(), id: doc._id } });
+    }
+  } catch (err) {
+    logServerError('reports:post', err.message);
   }
   const item = { ...payload, id: 'rep_' + Date.now(), createdAt: new Date().toISOString() };
   memReports.unshift(item);
@@ -376,19 +388,27 @@ app.post('/api/reports', async (req, res) => {
 
 app.delete('/api/reports/:id', async (req, res) => {
   const { id } = req.params;
-  if (mongoConnected && mongoose.isValidObjectId(id)) {
-    await ScanReport.findByIdAndDelete(id);
-  } else {
-    const idx = memReports.findIndex((r) => String(r.id) === String(id));
-    if (idx >= 0) memReports.splice(idx, 1);
+  try {
+    if (mongoConnected && mongoose.isValidObjectId(id)) {
+      await ScanReport.findByIdAndDelete(id);
+      return res.json({ ok: true });
+    }
+  } catch (err) {
+    logServerError('reports:delete', err.message);
   }
+  const idx = memReports.findIndex((r) => String(r.id) === String(id));
+  if (idx >= 0) memReports.splice(idx, 1);
   res.json({ ok: true });
 });
 
 app.get('/api/tokens', async (_req, res) => {
-  if (mongoConnected) {
-    const docs = await FertilizerToken.find().sort({ createdAt: -1 }).lean();
-    return res.json({ ok: true, items: docs.map((d) => ({ ...d, id: d._id })) });
+  try {
+    if (mongoConnected) {
+      const docs = await FertilizerToken.find().sort({ createdAt: -1 }).lean();
+      return res.json({ ok: true, items: docs.map((d) => ({ ...d, id: d._id })) });
+    }
+  } catch (err) {
+    logServerError('tokens:get', err.message);
   }
   res.json({ ok: true, items: memTokens });
 });
@@ -523,6 +543,12 @@ app.post('/api/admin/natural-products', requireAdmin, (req, res) => {
   const item = { ...n, id: n.id || 'nat_' + Date.now() };
   managedNatural.unshift(item);
   res.json({ ok: true, item, items: managedNatural });
+});
+
+app.delete('/api/admin/natural-products/:id', requireAdmin, (req, res) => {
+  const idx = managedNatural.findIndex((x) => x.id === req.params.id);
+  if (idx >= 0) managedNatural.splice(idx, 1);
+  res.json({ ok: true, items: managedNatural });
 });
 
 connectMongo().finally(() => {

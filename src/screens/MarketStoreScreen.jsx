@@ -151,20 +151,18 @@ export default function MarketStoreScreen({
           {filteredMandi.length === 0 ? (
             <EmptyState
               title={mandiItems.length === 0 ? t('लाइव मंडी भाव अभी उपलब्ध नहीं', 'Live mandi rates unavailable') : t('कोई भाव नहीं मिला', 'No matching mandi rates')}
-              subtitle={mandiItems.length === 0 ? t('लाइव डेटा के लिए AGMARKNET API कुंजी सेट करें या e-NAM पोर्टल देखें।', 'Configure AGMARKNET API key on server or check official e-NAM portal.') : undefined}
-              action={
-                <a href="https://www.enam.gov.in/web/dashboard/live_price" target="_blank" rel="noreferrer" className="ra-btn secondary compact" style={{ textDecoration: 'none' }}>
-                  <ExternalLink size={14} /> {t('e-NAM लाइव भाव देखें', 'Open e-NAM Live Prices')}
-                </a>
-              }
+              desc={mandiItems.length === 0 ? t('लाइव डेटा के लिए सर्वर पर AGMARKNET API कुंजी सेट करें या आधिकारिक e-NAM पोर्टल देखें।', 'Configure AGMARKNET API key on server or check official e-NAM portal.') : t('खोज शब्द बदलकर दोबारा प्रयास करें।', 'Try a different crop or mandi filter.')}
+              actionLabel={t('e-NAM लाइव भाव देखें', 'Open e-NAM Live Prices')}
+              onAction={() => window.open('https://www.enam.gov.in/web/dashboard/live_price', '_blank', 'noopener,noreferrer')}
             />
           ) : (
             <div className="ra-card" style={{ padding: '2px 14px' }}>
               {filteredMandi.map((m) => {
                 const favKey = `m:${m.id}`;
                 const isFav = favorites.includes(favKey);
-                const tone = m.change > 0 ? 'ra-price-up' : m.change < 0 ? 'ra-price-down' : 'ra-price-flat';
-                const sign = m.change > 0 ? '+' : m.change < 0 ? '-' : '';
+                const hasChange = typeof m.change === 'number' && Number.isFinite(m.change);
+                const tone = hasChange ? (m.change > 0 ? 'ra-price-up' : m.change < 0 ? 'ra-price-down' : 'ra-price-flat') : '';
+                const sign = hasChange ? (m.change > 0 ? '+' : m.change < 0 ? '-' : '') : '';
                 return (
                   <div key={m.id} className="ra-row-item">
                     <div className="row" style={{ gap: 8, minWidth: 0 }}>
@@ -176,7 +174,7 @@ export default function MarketStoreScreen({
                       </div>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: 14, fontWeight: 600 }}>{m.commodity}</div>
-                        <div className="ra-meta">{m.market} · {m.date}</div>
+                        <div className="ra-meta">{m.market}{m.date ? ` · ${m.date}` : ''}</div>
                       </div>
                     </div>
                     <div className="row" style={{ gap: 8, flexShrink: 0 }}>
@@ -184,9 +182,11 @@ export default function MarketStoreScreen({
                         <span style={{ fontSize: 14.5, fontWeight: 700 }}>₹{Number(m.price).toLocaleString('en-IN')}</span>
                         <span className="ra-meta">/{m.unit || 'Q'}</span>
                       </div>
-                      <span className={`ra-badge ${tone}`} style={{ minWidth: 58, justifyContent: 'center' }}>
-                        {sign}{Math.abs(m.change || 0).toFixed(2)}%
-                      </span>
+                      {hasChange && (
+                        <span className={`ra-badge ${tone}`} style={{ minWidth: 58, justifyContent: 'center' }}>
+                          {sign}{Math.abs(m.change).toFixed(2)}%
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

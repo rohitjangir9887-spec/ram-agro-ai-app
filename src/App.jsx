@@ -249,14 +249,28 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('ram_agro_reports', JSON.stringify(reports.slice(0, 30)));
-    } catch {}
+      const compact = reports.slice(0, 30).map((r) => {
+        if (r.imageUrl && r.imageUrl.length > 100000) {
+          return { ...r, imageUrl: '' };
+        }
+        return r;
+      });
+      localStorage.setItem('ram_agro_reports', JSON.stringify(compact));
+    } catch {
+      try {
+        const metaOnly = reports.slice(0, 20).map(({ imageUrl, ...rest }) => rest);
+        localStorage.setItem('ram_agro_reports', JSON.stringify(metaOnly));
+      } catch {}
+    }
   }, [reports]);
 
   const navigate = useCallback(
     (target, meta = {}) => {
       if (target !== screen && screen !== 'scanner') {
         historyRef.current = [...historyRef.current.slice(-12), { screen, meta: screenMeta }];
+        try {
+          window.history.pushState({ screen: target }, '');
+        } catch {}
       }
       if (target === 'home' || target === 'farms') {
         refreshFarms();
@@ -295,7 +309,14 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, [screen, goBack]);
 
-  const openScanner = (mode = 'auto', initialImage = '') => navigate('scanner', { mode, initialImage });
+  const openScanner = (mode = 'auto', initialImage = '', manualType = 'disease') => {
+    const isSpecificType = ['disease', 'pest', 'nutrient', 'weed', 'plant'].includes(mode);
+    navigate('scanner', {
+      mode: isSpecificType ? 'manual' : mode,
+      manualType: isSpecificType ? mode : manualType,
+      initialImage,
+    });
+  };
 
   const handleHomeUpload = (e) => {
     const file = e.target.files?.[0];
@@ -343,7 +364,7 @@ export default function App() {
             refreshUnread();
           }}
         />
-        <Toaster position="top-center" richColors />
+        <Toaster position="bottom-center" richColors duration={2400} offset={78} mobileOffset={78} />
       </div>
     );
   }
@@ -494,6 +515,7 @@ export default function App() {
           <ReportsScreen
             lang={lang}
             reports={reports}
+            onBack={goBack}
             onOpenReport={(r) => {
               setActiveReport(r);
               navigate('report');
@@ -546,6 +568,7 @@ export default function App() {
         <ScannerScreen
           lang={lang}
           initialMode={screenMeta.mode || 'auto'}
+          initialManualType={screenMeta.manualType || 'disease'}
           initialImage={screenMeta.initialImage || ''}
           locationName={locationName}
           onClose={() => goBack()}
@@ -596,7 +619,7 @@ export default function App() {
       )}
 
       <input ref={homeUploadRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleHomeUpload} />
-      <Toaster position="top-center" richColors />
+      <Toaster position="bottom-center" richColors duration={2400} offset={78} mobileOffset={78} />
     </div>
   );
 }

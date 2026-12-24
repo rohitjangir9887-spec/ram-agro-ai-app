@@ -13,7 +13,7 @@ export default function TokenScreen({ lang, farmerName, prefill, onBack, onShowT
   const [unit, setUnit] = useState(prefill?.unit || 'बीघा');
   const [fertilizer, setFertilizer] = useState('यूरिया (45 kg बोरी)');
   const [bags, setBags] = useState(prefill?.bags || 2);
-  const [dealerId, setDealerId] = useState(OFFLINE_DEALERS[0].id);
+  const [dealerId, setDealerId] = useState(OFFLINE_DEALERS[0]?.id || 'd1');
   const [token, setToken] = useState(null);
   const [qrUrl, setQrUrl] = useState('');
   const [history, setHistory] = useState([]);

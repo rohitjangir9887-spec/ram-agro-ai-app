@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Mic, Send, Copy, Share2, Plus, Image as ImageIcon, Square, RefreshCw, X, Sparkles } from 'lucide-react';
 import { AppHeader, AudioControls, StatusBadge } from '../components/ui/UiKit';
-import { chatAiApi, speakHindi, stopSpeaking } from '../services/api';
+import { chatAiApi, getBackendUrl, speakHindi, stopSpeaking } from '../services/api';
 import { db, searchOfflineFaq } from '../db/offlineDb';
 
 const STYLES = [
@@ -24,8 +24,10 @@ const QUICK = [
 
 function MermaidBlock({ chart }) {
   const ref = useRef(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let mounted = true;
+    setFailed(false);
     import('mermaid')
       .then((m) => {
         if (!mounted || !ref.current) return;
@@ -35,22 +37,31 @@ function MermaidBlock({ chart }) {
           if (mounted && ref.current) ref.current.innerHTML = svg;
         });
       })
-      .catch(() => {});
+      .catch(() => { if (mounted) setFailed(true); });
     return () => { mounted = false; };
   }, [chart]);
+  if (failed) {
+    return <pre style={{ overflowX: 'auto', background: 'var(--surface-2)', padding: 10, borderRadius: 10, fontSize: 12, margin: '6px 0' }}>{chart}</pre>;
+  }
   return <div ref={ref} style={{ overflowX: 'auto', background: 'var(--surface-2)', padding: 10, borderRadius: 10, margin: '6px 0' }} />;
 }
 
 export default function AgriGptScreen({ lang, locationName = '', initialQuestion = '', onBack, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
+  const hasBackend = !!getBackendUrl();
   const welcomeMsg = {
     id: 'welcome',
     role: 'assistant',
-    text: t(
-      'नमस्ते! मैं **Ram Agro AI** हूँ — NVIDIA NIM, सरकारी योजनाओं और ICAR ज्ञानकोश (RAG) से जुड़ा कृषि सहायक। आप **टेक्स्ट, डायग्राम, टेबल या फ़ोटो** भेजकर सवाल पूछ सकते हैं।',
-      'Namaste! I am **Ram Agro AI**, connected to NVIDIA NIM & ICAR/Govt RAG knowledge. Ask with **Text, Diagram, Table, or Photo**.'
-    ),
-    source: 'ICAR / KCC RAG',
+    text: hasBackend
+      ? t(
+          'नमस्ते! मैं **Ram Agro AI** हूँ — NVIDIA NIM, सरकारी योजनाओं और ICAR ज्ञानकोश (RAG) से जुड़ा कृषि सहायक। आप **टेक्स्ट, डायग्राम, टेबल या फ़ोटो** भेजकर सवाल पूछ सकते हैं।',
+          'Namaste! I am **Ram Agro AI**, connected to NVIDIA NIM & ICAR/Govt RAG knowledge. Ask with **Text, Diagram, Table, or Photo**.'
+        )
+      : t(
+          'नमस्ते! मैं **Ram Agro AI** हूँ (अभी **ऑफ़लाइन ICAR/KCC ज्ञानकोश** मोड में)। लाइव NVIDIA NIM उत्तर के लिए एडमिन सर्वर कॉन्फ़िगर करें, या अभी खेती के आम सवाल पूछें।',
+          'Namaste! I am **Ram Agro AI** (currently in **Offline ICAR/KCC FAQ** mode). Configure a backend server for live NVIDIA NIM replies, or ask common farming questions now.'
+        ),
+    source: hasBackend ? 'NVIDIA NIM + RAG' : 'Offline ICAR / KCC FAQ',
   };
 
   const [messages, setMessages] = useState([welcomeMsg]);
@@ -189,7 +200,7 @@ export default function AgriGptScreen({ lang, locationName = '', initialQuestion
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - 64px)', minHeight: 520, padding: '0 14px' }} className="screen-in">
+    <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom, 0px))', minHeight: 480, padding: '0 14px' }} className="screen-in">
       <AppHeader
         title={t('Ram Agro AI सलाहकार', 'Ram Agro AI Assistant')}
         onBack={onBack}
@@ -221,13 +232,14 @@ export default function AgriGptScreen({ lang, locationName = '', initialQuestion
         {messages.map((m) => (
           <div key={m.id} className={m.role === 'user' ? 'ra-bubble-user' : 'ra-bubble-bot'}>
             {m.photoUrl && <img src={m.photoUrl} alt="Uploaded" style={{ width: '100%', maxHeight: 160, objectFit: 'cover', borderRadius: 8, marginBottom: 6 }} />}
-            <div style={answerStyle === 'handwriting' && m.role === 'assistant' ? { fontStyle: 'italic', lineHeight: 1.65 } : undefined}>
+            <div style={answerStyle === 'handwriting' && m.role === 'assistant' ? { fontStyle: 'italic', lineHeight: 1.65 } : answerStyle === 'sketch' && m.role === 'assistant' ? { fontFamily: 'monospace', fontSize: 12.5 } : undefined}>
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
-                  code({ inline, className, children }) {
+                  code({ className, children }) {
                     const txt = String(children).replace(/\n$/, '');
-                    if (!inline && className?.includes('language-mermaid')) {
+                    const match = /language-(\w+)/.exec(className || '');
+                    if (match?.[1] === 'mermaid') {
                       return <MermaidBlock chart={txt} />;
                     }
                     return <code className={className} style={{ background: 'var(--surface-2)', padding: '2px 5px', borderRadius: 4, fontSize: 12.5 }}>{children}</code>;

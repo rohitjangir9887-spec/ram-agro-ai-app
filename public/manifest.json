@@ -4,7 +4,7 @@
   "description": "100% मुफ़्त स्मार्ट खेती ऐप — रोग जाँच, मौसम, मंडी भाव, लाइव मैप",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F3F6FA",
-  "theme_color": "#16924A",
+  "background_color": "#F7F9F7",
+  "theme_color": "#176B45",
   "orientation": "portrait"
 }
