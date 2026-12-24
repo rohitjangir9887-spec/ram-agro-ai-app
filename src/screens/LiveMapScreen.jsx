@@ -20,7 +20,7 @@ import { computeTurfFieldArea, BIGHA_PRESETS } from '../services/zeroCostApis';
 import { db } from '../db/offlineDb';
 import { PrimaryButton, StatusBadge } from '../components/ui/UiKit';
 
-export default function LiveMapScreen({ lang, coords, initialMeasure = false, onBack, onUseAreaForCalc, onShowToast }) {
+export default function LiveMapScreen({ lang, coords, initialMeasure = false, initialFarm, onBack, onOpenFarms, onUseAreaForCalc, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
   const mapEl = useRef(null);
   const mapRef = useRef(null);
@@ -30,14 +30,14 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
   const polyRef = useRef(null);
   const dotsRef = useRef([]);
 
-  const [showAlerts, setShowAlerts] = useState(true);
+  const [showAlerts, setShowAlerts] = useState(false);
   const [showRain, setShowRain] = useState(false);
-  const [showDealers, setShowDealers] = useState(true);
+  const [showDealers, setShowDealers] = useState(false);
   const [measureMode, setMeasureMode] = useState(initialMeasure);
   const [bighaType, setBighaType] = useState('pucca');
-  const [farmName, setFarmName] = useState('');
-  const [farmCrop, setFarmCrop] = useState('गेहूँ');
-  const [points, setPoints] = useState([]);
+  const [farmName, setFarmName] = useState(initialFarm?.name||'');
+  const [farmCrop, setFarmCrop] = useState(initialFarm?.crop||'गेहूँ');
+  const [points, setPoints] = useState(initialFarm?.points||[]);
   const [plotQr, setPlotQr] = useState(null);
   const [placeQ, setPlaceQ] = useState('');
 
@@ -47,12 +47,13 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
 
   useEffect(() => {
     if (!mapEl.current || mapRef.current) return;
-    const center = [coords?.lat || 26.9124, coords?.lng || 75.7873];
-    const map = L.map(mapEl.current, { zoomControl: false }).setView(center, 12);
-    mapRef.current = map;
+    const hasLocation=Number.isFinite(coords?.lat)&&Number.isFinite(coords?.lng);
+    const center = hasLocation?[coords.lat,coords.lng]:[22.5,79];
+    const map = L.map(mapEl.current, { zoomControl: false }).setView(center, hasLocation?15:5);
+    mapRef.current = map;if(initialFarm?.points?.length>2)map.fitBounds(initialFarm.points.map(p=>[p.lat,p.lng]),{padding:[35,35]});
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
-    L.circleMarker(center, { radius: 7, fillColor: '#00875A', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(map).bindPopup(t('आपकी लोकेशन', 'Your Location'));
+    if(hasLocation) L.circleMarker(center, { radius: 7, fillColor: '#176B43', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(map).bindPopup(t('आपकी लोकेशन', 'Your Location'));
 
     const alertGroup = L.layerGroup().addTo(map);
     alertGroupRef.current = alertGroup;
@@ -130,28 +131,32 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
     }
   };
 
+  const locate = () => { if(!navigator.geolocation)return onShowToast(t('GPS उपलब्ध नहीं','GPS unavailable')); navigator.geolocation.getCurrentPosition(pos=>{const pt=[pos.coords.latitude,pos.coords.longitude];mapRef.current?.setView(pt,17);if(mapRef.current){gpsRef.current?.remove();gpsRef.current=L.circle(pt,{radius:pos.coords.accuracy,color:'#00875A',fillOpacity:.12}).addTo(mapRef.current)}onShowToast(t('GPS सटीकता','GPS accuracy')+' ±'+Math.round(pos.coords.accuracy)+' m')},()=>onShowToast(t('GPS अनुमति जाँचें','Check GPS permission')),{enableHighAccuracy:true,timeout:15000,maximumAge:0}); };
+  const gpsRef=useRef(null);
   const addGpsPoint = () => {
     if (!navigator.geolocation) { onShowToast(t('GPS उपलब्ध नहीं', 'GPS unavailable')); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if(pos.coords.accuracy>30){onShowToast(t('GPS सटीकता कम है, खुले स्थान में फिर प्रयास करें','Low GPS accuracy; retry outdoors'));return;}
         const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setPoints((prev) => [...prev, pt]);
         mapRef.current?.setView([pt.lat, pt.lng], 17);
         onShowToast(t('GPS कोना जुड़ा', 'GPS corner added'));
       },
-      () => onShowToast(t('GPS नहीं मिला — नक्शे पर टैप करें', 'GPS unavailable — tap map'))
+      () => onShowToast(t('GPS नहीं मिला — नक्शे पर टैप करें', 'GPS unavailable — tap map')), {enableHighAccuracy:true,timeout:15000,maximumAge:0}
     );
   };
 
   const saveFarmAndQr = async () => {
-    if (points.length < 3) { onShowToast(t('कम से कम 3 कोने चुनें', 'Add at least 3 corners')); return; }
-    const plotCode = `PLOT-${Math.floor(10000 + Math.random() * 89999)}`;
+    if (points.length < 3 || area.sqm<=0) { onShowToast(t('कम से कम 3 कोने चुनें', 'Add at least 3 corners')); return; }
+    const plotCode = initialFarm?.plotCode||`PLOT-${Math.floor(10000 + Math.random() * 89999)}`;
     const name = farmName.trim() || `${t('खेत', 'Farm')} ${plotCode}`;
     const payload = { app: 'Ram Agro AI', plotCode, name, crop: farmCrop, bigha: area.bigha, bighaType, acre: area.acre, hectare: area.hectare, sqm: area.sqm, type: 'LOCAL_GPS_ESTIMATE' };
     const qrUrl = await QRCode.toDataURL(JSON.stringify(payload), { width: 200, margin: 1 });
     await db.plots.add({ plotCode, name, crop: farmCrop, areaBigha: area.bigha, areaAcre: area.acre, createdAt: new Date().toISOString() }).catch(() => {});
-    await db.farms.add({ name, crop: farmCrop, areaBigha: area.bigha, areaAcre: area.acre, areaHectare: area.hectare, areaSqm: area.sqm, plotCode, sowingDate: '', points, createdAt: new Date().toISOString() }).catch(() => {});
-    await postJson('/api/fields', { name, crop: farmCrop, areaSqm: area.sqm, areaAcre: area.acre, areaBigha: area.bigha, areaHectare: area.hectare, points });
+    const record={name,crop:farmCrop,areaBigha:area.bigha,areaAcre:area.acre,areaHectare:area.hectare,areaSqm:area.sqm,plotCode,sowingDate:initialFarm?.sowingDate||'',points,createdAt:initialFarm?.createdAt||new Date().toISOString()};
+    if(initialFarm?.id!=null)await db.farms.update(initialFarm.id,record);else await db.farms.add(record);
+    // GPS boundaries are stored locally to protect farm location.
     setPlotQr({ plotCode, name, qrUrl, area });
     onShowToast(t('खेत व Plot QR ऑफ़लाइन सेव हुआ', 'Farm & Plot QR saved offline'));
   };
@@ -172,9 +177,11 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
           </div>
         </div>
         <div className="ra-chips">
-          <button onClick={() => setShowAlerts((v) => !v)} className={`btn-reset ra-chip ${showAlerts ? 'active' : ''}`}><Bell size={13} /> {t('अलर्ट', 'Alerts')}</button>
+          <button onClick={locate} className="btn-reset ra-chip"><Crosshair size={15}/> {t('मेरी लोकेशन','My location')}</button>
+          <button onClick={onOpenFarms} className="btn-reset ra-chip">{t('मेरे खेत','My farms')}</button>
+          <button style={{display:'none'}} onClick={() => setShowAlerts((v) => !v)} className={`btn-reset ra-chip ${showAlerts ? 'active' : ''}`}><Bell size={13} /> {t('अलर्ट', 'Alerts')}</button>
           <button onClick={() => setShowRain((v) => !v)} className={`btn-reset ra-chip ${showRain ? 'active' : ''}`}><CloudRain size={13} /> {t('रडार', 'Rain')}</button>
-          <button onClick={() => setShowDealers((v) => !v)} className={`btn-reset ra-chip ${showDealers ? 'active' : ''}`}><Store size={13} /> {t('डीलर', 'Dealers')}</button>
+          <button onClick={() => setShowDealers((v) => !v)} hidden className={`btn-reset ra-chip ${showDealers ? 'active' : ''}`}><Store size={13} /> {t('डीलर', 'Dealers')}</button>
         </div>
       </div>
 
@@ -182,7 +189,7 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
       <div style={{ position: 'absolute', right: 12, top: 124, zIndex: 500, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <button onClick={() => mapRef.current?.zoomIn()} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Zoom in"><Plus size={18} /></button>
         <button onClick={() => mapRef.current?.zoomOut()} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Zoom out"><Minus size={18} /></button>
-        <button onClick={() => mapRef.current?.setView([coords?.lat || 26.9124, coords?.lng || 75.7873], 15)} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="My GPS"><Crosshair size={18} /></button>
+        <button onClick={locate} className="btn-reset" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="My GPS"><Crosshair size={18} /></button>
       </div>
 
       {/* Bottom Sheet */}
@@ -232,16 +239,10 @@ export default function LiveMapScreen({ lang, coords, initialMeasure = false, on
         ) : (
           <div className="stack-sm">
             <div className="row-between">
-              <span className="ra-card-title">{t('नज़दीकी रोग अलर्ट (संदर्भ)', 'Nearby Alerts (Reference)')}</span>
+              <span className="ra-card-title">{t('खेत का नक्शा', 'Field map')}</span>
               <StatusBadge tone="neutral">OSM + Turf.js</StatusBadge>
             </div>
-            <div className="ra-card yellow-pale row-between" style={{ padding: '10px 12px' }}>
-              <div>
-                <div style={{ fontSize: 13.5, fontWeight: 600 }}>{OUTBREAK_ALERTS[0].name}</div>
-                <div className="ra-meta">{OUTBREAK_ALERTS[0].village} · {OUTBREAK_ALERTS[0].dist}</div>
-              </div>
-              <StatusBadge tone="warning">{t('सावधान', 'Watch')}</StatusBadge>
-            </div>
+            <div className="ra-meta">{t("GPS से या नक्शे पर कोने चुनकर क्षेत्रफल का अनुमान लगाएँ।","Estimate area using GPS points or map corners.")}</div>
             <PrimaryButton onClick={() => setMeasureMode(true)}>{t('खेत की सीमा मापें व Plot QR बनाएँ', 'Measure Farm Boundary & Plot QR')}</PrimaryButton>
           </div>
         )}

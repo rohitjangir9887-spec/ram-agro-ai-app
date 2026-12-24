@@ -4,7 +4,7 @@ import { AppHeader, ConfirmDialog, EmptyState, PrimaryButton, StatusBadge } from
 import { FarmBoundaryIcon, WheatIcon } from '../components/AgriIcons';
 import { db } from '../db/offlineDb';
 
-export default function MyFarmsScreen({ lang, farms, setFarms, onBack, onOpenMapMeasure, onOpenCalc, onShowToast }) {
+export default function MyFarmsScreen({ lang, farms, setFarms, onBack, onOpenMapMeasure, onEditBoundary, onOpenCalc, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
   const [tab, setTab] = useState('farms');
   const [showAdd, setShowAdd] = useState(false);
@@ -157,7 +157,7 @@ export default function MyFarmsScreen({ lang, farms, setFarms, onBack, onOpenMap
                       ) : (
                         <span className="ra-meta">{f.source === 'gps' ? t('GPS अनुमान', 'GPS Estimate') : t('मैनुअल दर्ज', 'Manual')}</span>
                       )}
-                      <button onClick={() => onOpenCalc(f.areaBigha)} className="btn-reset ra-section-link" style={{ fontSize: 12.5 }}>
+                      {Array.isArray(f.points)&&f.points.length>2&&<button className="btn-reset ra-section-link" onClick={()=>onEditBoundary?.(f)}>{t('सीमा देखें / बदलें','Edit boundary')}</button>}<button onClick={() => onOpenCalc(f.areaBigha)} className="btn-reset ra-section-link" style={{ fontSize: 12.5 }}>
                         <Calculator size={14} /> {t('खाद गणना', 'Fertilizer Calc')}
                       </button>
                     </div>

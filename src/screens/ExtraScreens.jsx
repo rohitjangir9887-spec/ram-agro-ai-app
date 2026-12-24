@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { AppHeader, AudioControls, PrimaryButton, SearchBar, StatusBadge } from '../components/ui/UiKit';
 import { FarmBoundaryIcon, WheatIcon } from '../components/AgriIcons';
-import { getBackendUrl, setBackendUrl, getNimConfig, setNimConfig, speakHindi, stopSpeaking } from '../services/api';
+import { getBackendUrl, setBackendUrl, speakHindi, stopSpeaking } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 
 export function DealersScreen({ lang, dealers, onBack }) {
@@ -51,6 +51,7 @@ export function DealersScreen({ lang, dealers, onBack }) {
           </div>
         </div>
       ))}
+      {!list.length&&<p className="ra-meta">{t('सत्यापित विक्रेता उपलब्ध नहीं','No verified dealers available')}</p>}
     </div>
   );
 }
@@ -149,7 +150,7 @@ export function ProfileScreen({
   onToggleLang,
   farmerName,
   setFarmerName,
-  locationName = 'Jaipur, RJ',
+  locationName = '',
   savedFarmsCount = 0,
   reportsCount = 0,
   health,
@@ -162,26 +163,17 @@ export function ProfileScreen({
   const { mode, setMode } = useTheme();
   const [nameInput, setNameInput] = useState(farmerName);
   const [backendInput, setBackendInput] = useState(getBackendUrl());
-  const [nimKey, setNimKey] = useState(() => getNimConfig().apiKey);
-  const [nimModel, setNimModel] = useState(() => getNimConfig().model);
-  const [showKey, setShowKey] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
+  const [showAdmin,setShowAdmin]=useState(false);
 
   const saveSettings = () => {
-    const clean = nameInput.trim() || 'रोहित';
+    const clean = nameInput.trim();
     setFarmerName(clean);
     localStorage.setItem('ram_agro_farmer_name', clean);
-    setBackendUrl(backendInput);
-    setNimConfig({ apiKey: nimKey, model: nimModel });
+
     onRefreshHealth?.();
-    onShowToast(t('सेटिंग्स व API कुंजी सेव हो गईं', 'Profile & API settings saved'));
+    onShowToast(t('प्रोफ़ाइल सेव हुई', 'Profile saved'));
   };
 
-  const clearNimKey = () => {
-    setNimKey('');
-    setNimConfig({ apiKey: '', model: nimModel });
-    onShowToast(t('NVIDIA NIM API Key हटाई गई', 'NVIDIA NIM key cleared'));
-  };
 
   const allFeatures = [
     { label: t('मेरा खेत व डायरी', 'Farms & Diary'), Icon: FarmBoundaryIcon, bg: 'var(--green-tint)', fg: 'var(--primary)', go: () => onNavigate?.('farms') },
@@ -246,7 +238,7 @@ export function ProfileScreen({
             <div className="ra-meta" style={{ fontSize: 11 }}>{t('जाँच रिपोर्ट', 'Reports')}</div>
           </div>
           <div className="ra-card" style={{ padding: 8, borderRadius: 12 }}>
-            <div className="tabular" style={{ fontSize: 14, fontWeight: 700, color: 'var(--info)' }}>{nimKey ? 'NIM + FAQ' : 'Offline'}</div>
+            <div className="tabular" style={{ fontSize: 14, fontWeight: 700, color: 'var(--info)' }}>{health?.nvidia==='configured'?'NIM':'Offline'}</div>
             <div className="ra-meta" style={{ fontSize: 11 }}>{t('AI मोड', 'AI Mode')}</div>
           </div>
         </div>
@@ -286,75 +278,13 @@ export function ProfileScreen({
         <PrimaryButton onClick={saveSettings}>{t('प्रोफ़ाइल सेव करें', 'Save Profile')}</PrimaryButton>
       </section>
 
-      {/* ADMIN DASHBOARD — NVIDIA NIM API Key & Backend URL */}
-      <section className="ra-card stack-xs" style={{ borderColor: showAdmin ? 'var(--primary)' : 'var(--divider)' }}>
-        <button
-          onClick={() => setShowAdmin((v) => !v)}
-          className="btn-reset row-between"
-          style={{ width: '100%', padding: '2px 0' }}
-        >
-          <span className="row" style={{ gap: 8, fontWeight: 600, fontSize: 14.5 }}>
-            <span style={{ width: 30, height: 30, borderRadius: 99, background: 'var(--sky-card)', color: 'var(--info)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-              <KeyRound size={15} />
-            </span>
-            {t('एडमिन डैशबोर्ड (API Key व मॉडल)', 'Admin Dashboard (API Key & Model)')}
-          </span>
-          <StatusBadge tone={nimKey ? 'success' : 'neutral'}>{showAdmin ? t('बंद करें', 'Hide') : t('खोलें', 'Open')}</StatusBadge>
-        </button>
-
-        {showAdmin && (
-          <div className="stack-sm" style={{ paddingTop: 10, borderTop: '1px solid var(--divider)' }}>
-            <div>
-              <label className="ra-label">{t('NVIDIA NIM API Key (Dev/Test केवल आपके फ़ोन में सेव)', 'NVIDIA NIM API Key (Stored locally on device)')}</label>
-              <div className="row" style={{ gap: 6 }}>
-                <input
-                  type={showKey ? 'text' : 'password'}
-                  className="ra-input"
-                  placeholder="nvapi-..."
-                  value={nimKey}
-                  onChange={(e) => setNimKey(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowKey((s) => !s)}
-                  className="btn-reset ra-icon-btn"
-                  style={{ background: 'var(--surface-2)', borderRadius: 10 }}
-                  aria-label="Toggle API key visibility"
-                >
-                  {showKey ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="ra-label">{t('NVIDIA NIM मॉडल चुनें', 'Select NVIDIA NIM Model')}</label>
-              <select className="ra-select" value={nimModel} onChange={(e) => setNimModel(e.target.value)}>
-                <option value="nvidia/nemotron-nano-12b-v2-vl">Nemotron Nano 12B v2 VL (Vision)</option>
-                <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning">Nemotron 3 Nano Omni 30B</option>
-                <option value="nvidia/nemotron-3_5-super-vl-120b-a12b">Nemotron 3.5 Super VL 120B</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="ra-label">{t('Backend / Cloudflare Worker URL (वैकल्पिक)', 'Backend / Cloudflare Worker URL (Optional)')}</label>
-              <input className="ra-input" placeholder="https://ram-agro-worker.workers.dev" value={backendInput} onChange={(e) => setBackendInput(e.target.value)} />
-            </div>
-
-            <div className="grid-2">
-              <PrimaryButton variant="outline" compact onClick={clearNimKey}>{t('Key हटाएँ', 'Clear Key')}</PrimaryButton>
-              <PrimaryButton compact onClick={saveSettings}>{t('API सेव करें', 'Save API')}</PrimaryButton>
-            </div>
-
-            <div className="stack-xs" style={{ paddingTop: 6, borderTop: '1px dashed var(--divider)' }}>
-              <div className="row" style={{ gap: 6 }}><ShieldCheck size={15} color="var(--primary)" /><span className="ra-card-title" style={{ fontSize: 13 }}>{t('डेटा स्रोत स्थिति', 'Data Sources Status')}</span></div>
-              <div className="ra-row-item"><span className="ra-card-sub">KCC / ICAR Offline FAQ (Dexie)</span><StatusBadge tone="success">Offline Live</StatusBadge></div>
-              <div className="ra-row-item"><span className="ra-card-sub">MET Norway (+ Open-Meteo)</span><StatusBadge tone="success">Public Free</StatusBadge></div>
-              <div className="ra-row-item"><span className="ra-card-sub">OpenStreetMap + Turf.js</span><StatusBadge tone="success">Free</StatusBadge></div>
-              <div className="ra-row-item"><span className="ra-card-sub">Backend / DB</span><StatusBadge tone={health?.mongo === 'connected' ? 'success' : 'warning'}>{health?.mongo === 'connected' ? 'Connected' : 'Local Dexie'}</StatusBadge></div>
-              <div className="ra-row-item"><span className="ra-card-sub">NVIDIA NIM</span><StatusBadge tone={nimKey ? 'success' : 'warning'}>{nimKey ? 'Key Saved (Dev)' : 'Not Set'}</StatusBadge></div>
-            </div>
-          </div>
-        )}
+      <section className="ra-card stack-xs">
+        <button className="btn-reset row-between" onClick={()=>onNavigate('admin')}><span className="row"><ShieldCheck size={20}/>{t('अधिकृत व्यवस्थापक','Authorized admin')}</span><StatusBadge tone="neutral">{t('प्रवेश','Open')}</StatusBadge></button>
+        <button className="btn-reset row-between" onClick={()=>setShowAdmin(v=>!v)}>{t('कनेक्शन पता','Connection address')}<StatusBadge tone="neutral">{showAdmin?'−':'+'}</StatusBadge></button>
+        {showAdmin&&<div className="stack-xs"><label className="ra-label">HTTPS Backend URL</label><input className="ra-input" value={backendInput} onChange={e=>setBackendInput(e.target.value)} placeholder="https://your-worker.workers.dev"/><PrimaryButton onClick={()=>{try{let u=new URL(backendInput);if(u.protocol!=='https:')throw Error();setBackendUrl(u.origin);onRefreshHealth?.();onShowToast(t('कनेक्शन सेव हुआ','Connection saved'))}catch{onShowToast(t('सही HTTPS पता दें','Enter a valid HTTPS URL'))}}}>{t('कनेक्शन सेव','Save connection')}</PrimaryButton><p className="ra-meta">{t('AI कुंजियाँ केवल सर्वर में सेट करें।','Configure AI keys server-side only.')}</p></div>}
+        <div className="ra-row-item"><span>NVIDIA NIM</span><StatusBadge tone={health?.nvidia==='configured'?'success':'warning'}>{health?.nvidia==='configured'?'Configured':'Unavailable'}</StatusBadge></div>
+        <button className="btn-reset ra-btn outline compact" onClick={async()=>{const {db}=await import('../db/offlineDb');const result={};for(const table of ['farms','diary','reports','chats','savedItems','notifications'])result[table]=await db[table].toArray();const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ram-agro-data.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>{t('मेरा डेटा निर्यात','Export my data')}</button>
+        <p className="ra-meta">{t('खेत और रिपोर्ट इस डिवाइस में सुरक्षित रहते हैं। AI को भेजी गई फोटो और सवाल सर्वर पर जाते हैं।','Farms and reports are stored on this device. AI requests send photos and questions to the configured server.')}</p>
       </section>
 
       <div className="ra-card row" style={{ gap: 8, background: 'var(--surface-2)' }}>

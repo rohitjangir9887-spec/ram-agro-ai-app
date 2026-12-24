@@ -15,17 +15,14 @@ import {
   Sprout,
   Search,
 } from 'lucide-react';
-import { scanPlantApi, getNimConfig } from '../services/api';
+import { scanPlantApi } from '../services/api';
 import { db } from '../db/offlineDb';
 import { NaturalLeafSvg } from '../components/AgriIcons';
 import { BottomSheet, PrimaryButton } from '../components/ui/UiKit';
 
 const MODES = [
-  { id: 'disease', hi: 'फ़सल रोग', en: 'Disease', Icon: Leaf },
-  { id: 'pest', hi: 'कीट', en: 'Pest', Icon: Bug },
-  { id: 'nutrient', hi: 'पोषण', en: 'Nutrient', Icon: Droplets },
-  { id: 'weed', hi: 'खरपतवार', en: 'Weed', Icon: Sprout },
-  { id: 'plant', hi: 'पौधा पहचान', en: 'Plant ID', Icon: Search },
+ {id:'auto',hi:'ऑटो',en:'Auto',Icon:Leaf},
+ {id:'manual',hi:'मैनुअल',en:'Manual',Icon:Search}
 ];
 
 const CROPS = ['गेहूँ', 'सरसों', 'टमाटर', 'प्याज़', 'धान', 'बाजरा', 'कपास', 'चना', 'अन्य / पक्का नहीं'];
@@ -36,10 +33,13 @@ const PARTS = [
   { id: 'root', hi: 'जड़', en: 'Root' },
 ];
 
-export default function ScannerScreen({ lang, initialMode = 'disease', initialImage = '', locationName, onClose, onResult, onShowToast }) {
+export default function ScannerScreen({ lang, initialMode = 'auto', initialImage = '', locationName, onClose, onResult, onShowToast }) {
   const t = (hi, en) => (lang === 'en' ? en : hi);
-  const [mode, setMode] = useState(initialMode);
-  const [crop, setCrop] = useState('गेहूँ');
+  const [mode, setMode] = useState(initialMode==='plant'||initialMode==='disease'?'manual':'auto');
+  const [manualMode,setManualMode]=useState(initialMode==='plant'?'plant':'disease');
+  const [caps,setCaps]=useState({}),[zoom,setZoom]=useState(1),[size,setSize]=useState(''),[blur,setBlur]=useState(false);
+  const pinch=useRef(null);
+  const [crop, setCrop] = useState('अन्य / पक्का नहीं');
   const [part, setPart] = useState('leaf');
   const [facing, setFacing] = useState('environment');
   const [torch, setTorch] = useState(false);
@@ -69,11 +69,12 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
       return;
     }
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
+      .getUserMedia({ video: { facingMode: { ideal: facing },width:{ideal:1920},height:{ideal:1080} }, audio: false })
       .then((stream) => {
         if (!active) { stream.getTracks().forEach((tr) => tr.stop()); return; }
         stopStream();
         streamRef.current = stream;
+        const track=stream.getVideoTracks()[0];const cap=track.getCapabilities?.()||{};setCaps(cap);setZoom(track.getSettings?.().zoom||1);setTorch(false);if(cap.focusMode?.includes('continuous'))track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           setCameraOk(true);
@@ -102,22 +103,26 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
     }
   };
 
+  const changeZoom=async(value)=>{const tr=streamRef.current?.getVideoTracks()[0];if(!tr||!caps.zoom)return;const z=Math.min(caps.zoom.max,Math.max(caps.zoom.min,value));try{await tr.applyConstraints({advanced:[{zoom:z}]});setZoom(z)}catch{}};
+  const focus=async()=>{const tr=streamRef.current?.getVideoTracks()[0];if(caps.focusMode?.includes('single-shot'))await tr?.applyConstraints({advanced:[{focusMode:'single-shot'}]}).catch(()=>{});};
+  const blurCheck=(canvas)=>{const c=document.createElement('canvas');c.width=120;c.height=120;const ctx=c.getContext('2d');ctx.drawImage(canvas,0,0,120,120);const d=ctx.getImageData(0,0,120,120).data;let sum=0,n=0;for(let y=1;y<119;y++)for(let x=1;x<119;x++){const i=(y*120+x)*4;const g=j=>(d[j]+d[j+1]+d[j+2])/3;let v=4*g(i)-g(i-4)-g(i+4)-g(i-480)-g(i+480);sum+=v*v;n++;}return sum/n<30;};
   const capture = () => {
     if (cameraOk && videoRef.current) {
       const v = videoRef.current;
       const canvas = document.createElement('canvas');
-      canvas.width = Math.min(900, v.videoWidth || 640);
-      canvas.height = Math.round((canvas.width / (v.videoWidth || 640)) * (v.videoHeight || 480));
+      if(!v.videoWidth||!v.videoHeight)return;
+      canvas.width = v.videoWidth;canvas.height=v.videoHeight;
       canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
-      setPreviewUrl(canvas.toDataURL('image/jpeg', 0.84));
+      setBlur(blurCheck(canvas));setPreviewUrl(canvas.toDataURL('image/jpeg', 0.95));
     } else {
-      setPreviewUrl('sample');
+      onShowToast(t('कैमरा तैयार नहीं','Camera not ready'));
     }
   };
 
   const onFilePicked = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
+    if(f.size>14*1024*1024||!/^image\/(jpeg|png|webp)$/.test(f.type)){onShowToast(t('14 MB तक JPG, PNG या WebP चुनें','Choose JPG, PNG or WebP under 14 MB'));return;}setBlur(false);
     const reader = new FileReader();
     reader.onload = () => setPreviewUrl(reader.result);
     reader.readAsDataURL(f);
@@ -126,26 +131,19 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
 
   const confirmAnalyze = async () => {
     setAnalyzing(true);
-    const imgData = previewUrl === 'sample' ? '' : previewUrl;
+    const imgData = previewUrl;
     const cropArg = crop === 'अन्य / पक्का नहीं' ? '' : crop;
-    const catArg = mode === 'plant' ? 'disease' : mode;
+    const catArg = mode === 'manual' ? manualMode : 'auto';
     const res = await scanPlantApi({ imageDataUrl: imgData, category: catArg, crop: cropArg, lang, location: locationName });
     setAnalyzing(false);
-    if (res?.report) {
+    if (res?.report && res.poweredBy && !/demo|offline|fallback/i.test(res.poweredBy)) {
       const rep = {
         ...res.report,
         affectedPart: part,
         imageUrl: imgData,
-        source: res.poweredBy || 'offline_icar_guide',
+        source: res.poweredBy,
         createdAt: new Date().toISOString(),
       };
-      await db.reports.add({
-        crop: rep.crop,
-        category: rep.category || catArg,
-        diseaseName: rep.diseaseName,
-        severity: rep.severity || 'moderate',
-        createdAt: rep.createdAt,
-      }).catch(() => {});
       onResult(rep);
     } else {
       onShowToast(t('जाँच पूरी नहीं हुई — पुनः प्रयास करें', 'Analysis failed — please retry'));
@@ -156,14 +154,12 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
     <div className="ra-scanner screen-in">
       {/* Camera Stream / Preview */}
       <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#141C16' }}>
-        {previewUrl && previewUrl !== 'sample' ? (
-          <img src={previewUrl} alt="Captured crop" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        ) : previewUrl === 'sample' ? (
-          <NaturalLeafSvg />
+        {previewUrl ? (
+          <img src={previewUrl} alt="Captured crop" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         ) : (
           <>
-            <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', display: cameraOk ? 'block' : 'none' }} />
-            {!cameraOk && <NaturalLeafSvg />}
+            <video ref={videoRef} autoPlay playsInline muted onLoadedMetadata={()=>setSize(videoRef.current.videoWidth+'×'+videoRef.current.videoHeight)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: cameraOk ? 'block' : 'none' }} />
+            {!cameraOk && <div style={{padding:24,color:'#fff',textAlign:'center'}}>{t('कैमरा उपलब्ध नहीं','Camera unavailable')}</div>}
           </>
         )}
       </div>
@@ -191,7 +187,7 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>{t('फ़सल स्कैनर', 'Crop Scanner')}</div>
             <div style={{ fontSize: 10.5, color: '#A7F3D0', fontWeight: 600 }}>
-              {getNimConfig().apiKey ? 'NVIDIA NIM + ICAR' : t('ऑफ़लाइन ICAR गाइड', 'Offline ICAR Guide')}
+              {size||t('कैमरा','Camera')} · NVIDIA NIM
             </div>
           </div>
           <div className="row" style={{ gap: 4 }}>
@@ -229,16 +225,17 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
             })}
           </div>
         )}
+        {!previewUrl&&mode==='manual'&&<div className="ra-chips">{['plant','disease'].map(m=><button key={m} className={'btn-reset ra-chip '+(manualMode===m?'active':'')} onClick={()=>setManualMode(m)}>{m==='plant'?t('पौधा पहचान','Plant ID'):t('रोग','Disease')}</button>)}</div>}
       </div>
 
       {/* Center Focus Brackets + Framing Hint */}
       <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
         {!previewUrl && (
           <>
-            <div className="ra-scan-frame">
+            <div className="ra-scan-frame" onClick={focus} onTouchStart={e=>{if(e.touches.length===2)pinch.current=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)}} onTouchMove={e=>{if(e.touches.length===2&&pinch.current){const n=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);changeZoom(zoom*n/pinch.current);pinch.current=n;}}} onTouchEnd={()=>pinch.current=null}>
               <span className="b tl" /><span className="b tr" /><span className="b bl" /><span className="b br" />
               <span className="ra-scan-line" />
-            </div>
+            </div>{caps.zoom&&<div className="row" style={{background:'#141c16',padding:8,borderRadius:10,color:'#fff'}}><input aria-label="Camera zoom" type="range" min={caps.zoom.min} max={caps.zoom.max} step={caps.zoom.step||0.1} value={zoom} onChange={e=>changeZoom(+e.target.value)}/>{zoom.toFixed(1)}×</div>}
             <div
               style={{
                 background: 'rgba(13, 20, 17, 0.72)',
@@ -259,7 +256,7 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
       {/* Bottom Controls / Confirmation Sheet */}
       {previewUrl ? (
         <div style={{ position: 'relative', zIndex: 10, background: 'var(--surface)', color: 'var(--text)', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: '16px 16px calc(22px + env(safe-area-inset-bottom, 0px))' }} className="stack-sm">
-          <div className="ra-card-title">{t('फ़ोटो की पुष्टि करें', 'Confirm Photo Details')}</div>
+          <div className="ra-card-title">{t('फ़ोटो की पुष्टि करें', 'Confirm Photo Details')}</div>{blur&&<p role="alert" className="ra-meta">{t('फोटो संभवतः धुंधली है; दोबारा लेने का प्रयास करें।','Photo may be blurry; consider retaking it.')}</p>}
           <div>
             <label className="ra-label">{t('सही फ़सल चुनें (गलत पहचान रोकने हेतु)', 'Verify Crop')}</label>
             <div className="ra-chips">
@@ -318,6 +315,7 @@ export default function ScannerScreen({ lang, initialMode = 'disease', initialIm
 
             <button
               onClick={capture}
+              disabled={!cameraOk}
               className="btn-reset"
               style={{
                 width: 70,

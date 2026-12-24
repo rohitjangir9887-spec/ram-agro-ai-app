@@ -1,4 +1,4 @@
-// 18 Authentic Indian Natural Farming Formulations (NITI Aayog / ICAR / NFSM Natural Farming Reference)
+// Legacy formulation drafts: individual quantities require source verification.
 // Works 100% offline inside the APK.
 
 export const NATURAL_FARMING_PRODUCTS = [

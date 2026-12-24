@@ -183,7 +183,7 @@ export default function MarketStoreScreen({
                         <span className="ra-meta">/{m.unit || 'Q'}</span>
                       </div>
                       <span className={`ra-badge ${tone}`} style={{ minWidth: 58, justifyContent: 'center' }}>
-                        {sign}{Math.abs(m.change || 0).toFixed(2)}%
+                        {Number.isFinite(m.change)?sign+Math.abs(m.change).toFixed(2)+'%':'—'}
                       </span>
                     </div>
                   </div>

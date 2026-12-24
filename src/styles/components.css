@@ -580,3 +580,8 @@ html, body, #root {
 .ra-onboard-dots { display: flex; justify-content: center; gap: 6px; margin: 16px 0; }
 .ra-onboard-dots span { width: 7px; height: 7px; border-radius: 99px; background: var(--border); }
 .ra-onboard-dots span.active { width: 22px; background: var(--primary); }
+
+/* Preserved layout: only accessibility refinements */
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.btn-reset:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.ra-card{box-shadow:none}

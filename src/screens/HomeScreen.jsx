@@ -38,7 +38,7 @@ import {
 import { Sprout, Map as MapIcon, Sparkles } from 'lucide-react';
 import { SectionHeader, StatusBadge, AudioControls } from '../components/ui/UiKit';
 import { buildHonestWeatherSummary } from '../services/zeroCostApis';
-import { speakHindi, stopSpeaking, getNimConfig } from '../services/api';
+import { speakHindi, stopSpeaking } from '../services/api';
 
 export default function HomeScreen({
   lang,
@@ -110,9 +110,7 @@ export default function HomeScreen({
 
   const scanModes = [
     { id: 'disease', hi: 'फ़सल रोग', en: 'Disease', Icon: LeafDiseaseIcon },
-    { id: 'pest', hi: 'कीट', en: 'Pest', Icon: Bug },
-    { id: 'nutrient', hi: 'पोषण कमी', en: 'Nutrient', Icon: Droplets },
-    { id: 'weed', hi: 'खरपतवार', en: 'Weed', Icon: WeedIcon },
+    { id: 'plant', hi: 'पौधा पहचान', en: 'Plant ID', Icon: Sprout },
   ];
 
   const sendQuickAi = () => {
@@ -130,8 +128,8 @@ export default function HomeScreen({
           <span className="ra-brand-title truncate">Ram Agro AI</span>
         </div>
         <div className="ra-header-actions">
-          <button onClick={() => onNavigate('map')} className="btn-reset ra-icon-btn" aria-label={t('खेत नक्शा', 'Live Map')} title={t('लाइव मैप', 'Live Map')}>
-            <MapIcon size={19} color="var(--primary)" />
+          <button onClick={() => onNavigate('reports')} className="btn-reset ra-icon-btn" aria-label={t('रिपोर्ट', 'Reports')} title={t('रिपोर्ट', 'Reports')}>
+            <FileText size={19} color="var(--primary)" />
           </button>
           <button onClick={() => onNavigate('search')} className="btn-reset ra-icon-btn" aria-label={t('खोजें', 'Search')}>
             <Search size={19} />
@@ -158,7 +156,7 @@ export default function HomeScreen({
               {t(`नमस्ते, ${farmerName || 'किसान'}`, `Namaste, ${farmerName || 'Farmer'}`)}
             </div>
             <div style={{ fontSize: 12, opacity: 0.9, marginTop: 2 }} className="row">
-              <MapPin size={12} /> <span className="truncate">{locationName}</span>
+              <MapPin size={12} /> <span className="truncate">{locationName||t('स्थान चुनें','Choose location')}</span>
             </div>
           </div>
           <button
@@ -199,7 +197,7 @@ export default function HomeScreen({
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700 }} className="truncate">{locationName}</div>
                 <div className="ra-meta" style={{ fontSize: 11, color: 'inherit', opacity: 0.78 }}>
-                  {weather.source || 'MET Norway'} · {weather.live ? t('ताज़ा', 'Live') : t('सहेजा गया', 'Cached')}
+                  {weather.source || 'MET Norway'} · {weather.live ? t('ताज़ा', 'Live') : t('उपलब्ध नहीं', 'Unavailable')}
                 </div>
               </div>
               <button
@@ -427,9 +425,9 @@ export default function HomeScreen({
           onAction={() => onNavigate('bazaar', { tab: 'mandi' })}
         />
         <div className="ra-meta" style={{ marginTop: -6, marginBottom: 6 }}>
-          {mandiSource === 'data.gov.in' ? t('AGMARKNET लाइव स्रोत', 'AGMARKNET Live') : t('सहेजे गए संदर्भ भाव — e-NAM पर सत्यापित करें', 'Cached reference rates — verify on e-NAM')}
+          {mandiSource === 'data.gov.in' ? t('AGMARKNET लाइव स्रोत', 'AGMARKNET Live') : t('लाइव भाव उपलब्ध नहीं','Live rates unavailable')}
         </div>
-        {mandiItems.slice(0, 4).map((m) => {
+        {!mandiItems.length&&<div className="ra-meta">{t('मंडी स्रोत कनेक्ट नहीं है','Mandi source not connected')}</div>}{mandiItems.slice(0, 4).map((m) => {
           const tone = m.change > 0 ? 'ra-price-up' : m.change < 0 ? 'ra-price-down' : 'ra-price-flat';
           const sign = m.change > 0 ? '+' : m.change < 0 ? '-' : '';
           return (
@@ -447,7 +445,7 @@ export default function HomeScreen({
                   ₹{Number(m.price).toLocaleString('en-IN')}<span className="ra-meta">/{m.unit || 'Q'}</span>
                 </span>
                 <span className={`ra-badge ${tone}`} style={{ minWidth: 58, justifyContent: 'center' }}>
-                  {sign}{Math.abs(m.change || 0).toFixed(2)}%
+                  {Number.isFinite(m.change)?sign+Math.abs(m.change).toFixed(2)+'%':'—'}
                 </span>
               </div>
             </button>
@@ -522,7 +520,7 @@ export default function HomeScreen({
             <div>
               <div className="ra-card-title" style={{ fontSize: 14.5 }}>{t('Ram Agro AI सलाहकार', 'Ram Agro AI Assistant')}</div>
               <div className="ra-meta" style={{ fontSize: 11 }}>
-                {getNimConfig().apiKey ? 'NVIDIA NIM + ICAR FAQ' : t('ऑफ़लाइन KCC / ICAR AI मॉडल', 'Offline KCC / ICAR AI Model')}
+                {t('NVIDIA NIM · कृषि संदर्भ','NVIDIA NIM · Agricultural references')}
               </div>
             </div>
           </div>
