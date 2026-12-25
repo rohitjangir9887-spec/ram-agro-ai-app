@@ -648,6 +648,131 @@ fun HomeScreen(
             }
         }
 
+        // 5b. Prime Spot — Ram AI Bot Assistant Card (Olive-Sage Botanical)
+        item {
+            RaCard(containerColor = c.sageCard, borderColor = c.border, cornerRadius = 18.dp, padding = 13.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF4B632E), Color(0xFF2B4B1E))
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.SmartToy, contentDescription = null, tint = Color(0xFFC7F57A), modifier = Modifier.size(21.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(t("Ram AI सहायक", "Ram AI Assistant"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = c.primary, modifier = Modifier.size(14.dp))
+                            }
+                            Text(
+                                if (nimKeySet) "NVIDIA NIM · ${t("आधिकारिक कृषि संदर्भ", "Official agri guide")}" else t("खेती, रोग, खाद व योजना पर पूछें", "Ask about crops, pests & schemes"),
+                                fontSize = 11.2.sp,
+                                color = c.text2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = { onOpenGpt("") },
+                        shape = RoundedCornerShape(999.dp),
+                        color = c.surface,
+                        border = BorderStroke(1.dp, c.border)
+                    ) {
+                        Text(
+                            t("चैट खोलें", "Chat"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = c.primary,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        t("गेहूँ पीला रतुआ", "Wheat rust"),
+                        t("सरसों माहू उपाय", "Aphids"),
+                        t("खाद की मात्रा", "NPK dose")
+                    ).forEach { chip ->
+                        Surface(
+                            onClick = { onOpenGpt(chip) },
+                            shape = RoundedCornerShape(999.dp),
+                            color = c.surface,
+                            border = BorderStroke(1.dp, c.border),
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(chip, fontSize = 11.sp, color = c.text, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(c.surface)
+                        .border(1.dp, c.border, RoundedCornerShape(14.dp))
+                        .padding(start = 12.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (aiQuery.isEmpty()) {
+                            Text(t("Ram AI से खेती का सवाल पूछें...", "Ask Ram AI a farming question..."), fontSize = 13.sp, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        BasicTextField(
+                            value = aiQuery,
+                            onValueChange = { aiQuery = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = c.text, fontSize = 13.5.sp, fontFamily = DevanagariFontFamily),
+                            cursorBrush = SolidColor(c.primary),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    IconButton(onClick = { onOpenGpt("") }) {
+                        Icon(Icons.Default.Mic, contentDescription = "Voice", tint = c.text2, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(
+                        onClick = {
+                            val q = aiQuery.trim()
+                            aiQuery = ""
+                            onOpenGpt(q)
+                        }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF4B632E), Color(0xFF2B4B1E))
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         // 6. Main Services 4x2 Grid
         item {
             Column {
@@ -817,97 +942,6 @@ fun HomeScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(t("नक्शा देखें", "Open Map"), { onNavigate("map") }, Modifier.weight(1f), ButtonVariant.OUTLINE, Icons.Default.LocationOn, compact = true)
                     PrimaryButton(t("खेत नापें", "Measure"), onOpenMapMeasure, Modifier.weight(1f), ButtonVariant.SOFT, Icons.Default.SquareFoot, compact = true)
-                }
-            }
-        }
-
-        // 10. Ram Agro AI Assistant Card
-        item {
-            RaCard(containerColor = c.skyCard) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier.size(34.dp).clip(CircleShape).background(c.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = c.btnDarkFg, modifier = Modifier.size(18.dp))
-                        }
-                        Column {
-                            Text(t("Ram Agro AI सलाहकार", "Ram Agro AI Assistant"), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = c.text)
-                            Text(
-                                if (nimKeySet) "NVIDIA NIM + ICAR FAQ" else t("ऑफ़लाइन KCC / ICAR AI मॉडल", "Offline KCC / ICAR AI Model"),
-                                fontSize = 11.sp,
-                                color = c.textMuted
-                            )
-                        }
-                    }
-                    TextButton(onClick = { onOpenGpt("") }) {
-                        Text(t("चैट खोलें", "Open AI"), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = c.primary)
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        t("गेहूँ पीला रतुआ", "Wheat yellow rust"),
-                        t("सरसों माहू उपाय", "Mustard aphids"),
-                        t("खाद की सही मात्रा", "Fertilizer dose")
-                    ).forEach { chip ->
-                        Surface(
-                            onClick = { onOpenGpt(chip) },
-                            shape = RoundedCornerShape(999.dp),
-                            color = c.surface,
-                            border = BorderStroke(1.dp, c.border),
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Text(chip, fontSize = 11.sp, color = c.text, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.surface)
-                        .border(1.dp, c.border, RoundedCornerShape(12.dp))
-                        .padding(start = 12.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (aiQuery.isEmpty()) {
-                            Text(t("खेती से जुड़ा सवाल पूछें...", "Ask a farming question..."), fontSize = 13.sp, color = c.textMuted)
-                        }
-                        BasicTextField(
-                            value = aiQuery,
-                            onValueChange = { aiQuery = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = c.text, fontSize = 13.5.sp, fontFamily = DevanagariFontFamily),
-                            cursorBrush = SolidColor(c.primary),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    IconButton(onClick = { onOpenGpt("") }) {
-                        Icon(Icons.Default.Mic, contentDescription = "Voice", tint = c.text2, modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(
-                        onClick = {
-                            val q = aiQuery.trim()
-                            aiQuery = ""
-                            onOpenGpt(q)
-                        }
-                    ) {
-                        Box(
-                            modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(c.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = c.btnDarkFg, modifier = Modifier.size(16.dp))
-                        }
-                    }
                 }
             }
         }
