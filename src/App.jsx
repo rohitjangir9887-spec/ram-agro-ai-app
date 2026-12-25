@@ -60,8 +60,16 @@ export default function App() {
   const [farmerName, setFarmerName] = useState(() => localStorage.getItem('ram_agro_farmer_name') || '');
   const [screen, setScreen] = useState('home');
   const [screenMeta, setScreenMeta] = useState({});
-  const [coords, setCoords] = useState({ lat: null, lng: null });
-  const [locationName, setLocationName] = useState('');
+  const [coords, setCoords] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ram_agro_coords_v1') || 'null');
+      if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) return saved;
+    } catch {}
+    return { lat: null, lng: null };
+  });
+  const [locationName, setLocationName] = useState(() => {
+    try { return localStorage.getItem('ram_agro_location_name_v1') || ''; } catch { return ''; }
+  });
   const [weather, setWeather] = useState(DEFAULT_WEATHER);
   const [health, setHealth] = useState(null);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
@@ -156,22 +164,52 @@ export default function App() {
     [lang, showToast]
   );
 
-  const requestLocation = useCallback(() => {
+  const locBusyRef = useRef(false);
+  const requestLocation = useCallback((forceManual = false) => {
     if (!navigator.geolocation) {
       showToast(lang === 'en' ? 'GPS not supported on this device' : 'इस फ़ोन में GPS उपलब्ध नहीं है');
       return;
     }
+    if (locBusyRef.current) return;
+    if (!forceManual) {
+      try {
+        if (localStorage.getItem('ram_agro_loc_denied') === '1') return;
+      } catch {}
+    }
+    locBusyRef.current = true;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy:pos.coords.accuracy };
-        setCoords(next);setLocationName(next.lat.toFixed(4)+', '+next.lng.toFixed(4));
-        reverseGeocode(next.lat, next.lng, lang).then((name) => name && setLocationName(name));
-        showToast(lang === 'en' ? 'Location updated' : 'लोकेशन अपडेट हो गई');
+        locBusyRef.current = false;
+        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+        setCoords(next);
+        try {
+          localStorage.setItem('ram_agro_coords_v1', JSON.stringify(next));
+          localStorage.removeItem('ram_agro_loc_denied');
+        } catch {}
+        const fallbackLabel = next.lat.toFixed(4) + ', ' + next.lng.toFixed(4);
+        setLocationName(fallbackLabel);
+        reverseGeocode(next.lat, next.lng, lang).then((name) => {
+          if (name) {
+            setLocationName(name);
+            try { localStorage.setItem('ram_agro_location_name_v1', name); } catch {}
+          }
+        });
+        if (forceManual) {
+          showToast(lang === 'en' ? 'Location updated' : 'लोकेशन अपडेट हो गई');
+        }
       },
-      () => {
-        showToast(lang === 'en' ? 'Location permission denied' : 'लोकेशन अनुमति नहीं मिली');
+      (err) => {
+        locBusyRef.current = false;
+        if (err && err.code === 1) {
+          try { localStorage.setItem('ram_agro_loc_denied', '1'); } catch {}
+          if (forceManual) {
+            showToast(lang === 'en' ? 'Location blocked — enable in phone settings or search village' : 'लोकेशन अनुमति बंद है — फ़ोन सेटिंग्स में चालू करें या गाँव खोजें');
+          }
+        } else if (forceManual) {
+          showToast(lang === 'en' ? 'Could not get GPS fix — try outdoors' : 'GPS नहीं मिला — खुले स्थान में प्रयास करें');
+        }
       },
-      { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 5 * 60 * 1000 }
     );
   }, [lang, showToast]);
 
@@ -191,13 +229,33 @@ export default function App() {
       const shortName = item.display_name ? item.display_name.split(',').slice(0, 2).join(', ') : query;
       setCoords({ lat, lng });
       setLocationName(shortName);
+      try {
+        localStorage.setItem('ram_agro_coords_v1', JSON.stringify({ lat, lng }));
+        localStorage.setItem('ram_agro_location_name_v1', shortName);
+      } catch {}
       loadWeather(lat, lng, true);
     } catch {
       showToast(lang === 'en' ? 'Location search unavailable offline' : 'ऑफ़लाइन में स्थान खोज उपलब्ध नहीं');
     }
   };
 
-  useEffect(()=>{if(onboarded&&navigator.permissions)navigator.permissions.query({name:'geolocation'}).then(p=>{if(p.state==='granted')requestLocation()}).catch(()=>{});},[onboarded]);
+  useEffect(() => {
+    if (!onboarded) return;
+    if (Number.isFinite(coords.lat) && Number.isFinite(coords.lng)) return;
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'geolocation' })
+        .then((p) => {
+          if (p.state === 'granted') {
+            try { localStorage.removeItem('ram_agro_loc_denied'); } catch {}
+            requestLocation(false);
+          } else if (p.state === 'denied') {
+            try { localStorage.setItem('ram_agro_loc_denied', '1'); } catch {}
+          }
+        })
+        .catch(() => {});
+    }
+  }, [onboarded]);
   useEffect(() => {
     loadWeather(coords.lat, coords.lng, false);
   }, [coords.lat, coords.lng, lang, loadWeather]);
@@ -345,7 +403,7 @@ export default function App() {
             onNavigate={navigate}
             onOpenScanner={(m) => openScanner(m)}
             onUploadPhoto={() => homeUploadRef.current?.click()}
-            onRefreshWeather={() => Number.isFinite(coords.lat)?loadWeather(coords.lat, coords.lng, true):requestLocation()}
+            onRefreshWeather={() => Number.isFinite(coords.lat)?loadWeather(coords.lat, coords.lng, true):requestLocation(true)}
             onShowToast={showToast}
           />
         )}

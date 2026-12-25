@@ -68,41 +68,99 @@ export const SprayIcon = ({ size = 22 }) => (
   </svg>
 );
 
-export const WeatherGlyph = ({ condition = '', size = 34 }) => {
+export const WeatherGlyph = ({ condition = '', size = 56 }) => {
   const c = (condition || '').toLowerCase();
-  const isRain = c.includes('बारिश') || c.includes('rain') || c.includes('फुहार');
-  const isCloud = c.includes('बादल') || c.includes('cloud') || c.includes('कोहरा') || c.includes('fog');
+  const isRain = c.includes('बारिश') || c.includes('rain') || c.includes('फुहार') || c.includes('shower');
+  const isClear = c.includes('साफ़') || c.includes('साफ') || c.includes('clear') || c.includes('sunny') || c.includes('धूप');
+  const isCloudOnly = (c.includes('बादल') || c.includes('cloud') || c.includes('कोहरा') || c.includes('fog')) && !(c.includes('आंशिक') || c.includes('partly') || c.includes('fair'));
+
   if (isRain) {
     return (
-      <svg width={size} height={size} viewBox="0 0 36 36" fill="none">
-        <path d="M10 22h16a6 6 0 0 0 .8-11.9A8 8 0 0 0 11.4 9.5a5.5 5.5 0 0 0-1.4 12.5Z" fill="#7CA7C9" />
-        <line x1="13" y1="26" x2="11.5" y2="30" stroke="#225A97" strokeWidth="2.2" strokeLinecap="round" />
-        <line x1="19" y1="26" x2="17.5" y2="30" stroke="#225A97" strokeWidth="2.2" strokeLinecap="round" />
-        <line x1="25" y1="26" x2="23.5" y2="30" stroke="#225A97" strokeWidth="2.2" strokeLinecap="round" />
+      <svg width={size} height={size} viewBox="0 0 64 56" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="rgCloud" x1="16" y1="8" x2="46" y2="38" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#F1F5F9" />
+            <stop offset="1" stopColor="#BFD0DE" />
+          </linearGradient>
+        </defs>
+        <path d="M18 36h28a10 10 0 0 0 1.4-19.9A13.5 13.5 0 0 0 21.5 13a8.5 8.5 0 0 0-3.5 23Z" fill="url(#rgCloud)" />
+        <g stroke="#3B82F6" strokeWidth="3" strokeLinecap="round">
+          <line x1="22" y1="41" x2="19" y2="49" />
+          <line x1="33" y1="41" x2="30" y2="49" />
+          <line x1="44" y1="41" x2="41" y2="49" />
+        </g>
       </svg>
     );
   }
-  if (isCloud) {
+
+  if (isClear) {
     return (
-      <svg width={size} height={size} viewBox="0 0 36 36" fill="none">
-        <circle cx="24" cy="13" r="5" fill="#E6B422" />
-        <path d="M9 25h17a5.5 5.5 0 0 0 .7-10.9A7.5 7.5 0 0 0 12.2 13a5 5 0 0 0-3.2 12Z" fill="#C4D3DC" />
+      <svg width={size} height={size} viewBox="0 0 64 56" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="sgSun" cx="35%" cy="35%" r="65%">
+            <stop stopColor="#FFF08A" />
+            <stop offset="0.6" stopColor="#FACC15" />
+            <stop offset="1" stopColor="#F59E0B" />
+          </radialGradient>
+        </defs>
+        <g stroke="#FBBF24" strokeWidth="3.2" strokeLinecap="round">
+          <line x1="32" y1="4" x2="32" y2="9" />
+          <line x1="32" y1="47" x2="32" y2="52" />
+          <line x1="8" y1="28" x2="13" y2="28" />
+          <line x1="51" y1="28" x2="56" y2="28" />
+          <line x1="15" y1="11" x2="18.6" y2="14.6" />
+          <line x1="45.4" y1="41.4" x2="49" y2="45" />
+          <line x1="49" y1="11" x2="45.4" y2="14.6" />
+          <line x1="18.6" y1="41.4" x2="15" y2="45" />
+        </g>
+        <circle cx="32" cy="28" r="14" fill="url(#sgSun)" />
       </svg>
     );
   }
+
+  if (isCloudOnly) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 64 56" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="cgOnly" x1="16" y1="12" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#FFFFFF" />
+            <stop offset="1" stopColor="#C8D6E2" />
+          </linearGradient>
+        </defs>
+        <path d="M16 44h32a11 11 0 0 0 1.4-21.9A14.5 14.5 0 0 0 21.8 18 9.5 9.5 0 0 0 16 44Z" fill="url(#cgOnly)" />
+      </svg>
+    );
+  }
+
+  // Default / Partly Cloudy (soft 3D sun behind fluffy white cloud)
   return (
-    <svg width={size} height={size} viewBox="0 0 36 36" fill="none">
-      <circle cx="18" cy="18" r="7" fill="#D9A100" />
-      <g stroke="#D9A100" strokeWidth="2.2" strokeLinecap="round">
-        <line x1="18" y1="4.5" x2="18" y2="7.5" />
-        <line x1="18" y1="28.5" x2="18" y2="31.5" />
-        <line x1="4.5" y1="18" x2="7.5" y2="18" />
-        <line x1="28.5" y1="18" x2="31.5" y2="18" />
-        <line x1="8.4" y1="8.4" x2="10.6" y2="10.6" />
-        <line x1="25.4" y1="25.4" x2="27.6" y2="27.6" />
-        <line x1="27.6" y1="8.4" x2="25.4" y2="10.6" />
-        <line x1="10.6" y1="25.4" x2="8.4" y2="27.6" />
+    <svg width={size} height={size} viewBox="0 0 68 56" fill="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="pcSun" cx="35%" cy="35%" r="65%">
+          <stop stopColor="#FFF08A" />
+          <stop offset="0.55" stopColor="#FACC15" />
+          <stop offset="1" stopColor="#F59E0B" />
+        </radialGradient>
+        <linearGradient id="pcCloud" x1="20" y1="22" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FFFFFF" />
+          <stop offset="0.65" stopColor="#EBF2F7" />
+          <stop offset="1" stopColor="#C8D8E6" />
+        </linearGradient>
+      </defs>
+      <g stroke="#FBBF24" strokeWidth="2.8" strokeLinecap="round">
+        <line x1="27" y1="3" x2="27" y2="7" />
+        <line x1="11" y1="10" x2="14" y2="13" />
+        <line x1="43" y1="10" x2="40" y2="13" />
+        <line x1="5" y1="24" x2="9" y2="24" />
+        <line x1="49" y1="24" x2="45" y2="24" />
+        <line x1="11" y1="38" x2="14" y2="35" />
       </g>
+      <circle cx="27" cy="24" r="12.5" fill="url(#pcSun)" />
+      <path
+        d="M21 50h30a10 10 0 0 0 1.2-19.9A13.5 13.5 0 0 0 26.5 27a8.8 8.8 0 0 0-5.5 23Z"
+        fill="url(#pcCloud)"
+        filter="drop-shadow(0px 3px 4px rgba(15, 23, 42, 0.10))"
+      />
     </svg>
   );
 };
@@ -133,3 +191,23 @@ export const NaturalLeafSvg = () => (
     </g>
   </svg>
 );
+
+// Refined 2D Ram AI Bot emblem (leaf sprout antenna + friendly minimalist face)
+export const RamAiBotIcon = ({ size = 24 }) => (
+  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
+    {/* Sprout leaf antenna */}
+    <path d="M18 11V7" stroke="#D5FA8C" strokeWidth="2.1" strokeLinecap="round" />
+    <path d="M18 8C15 5 11.5 4.5 9.5 6C11 9 14.5 9.5 18 8Z" fill="#9EE344" />
+    <path d="M18 8C21 5 24.5 4.5 26.5 6C25 9 21.5 9.5 18 8Z" fill="#C7F57A" />
+    {/* Minimalist rounded head */}
+    <rect x="6" y="11" width="24" height="19" rx="7" fill="rgba(255,255,255,0.16)" stroke="#D7FA95" strokeWidth="1.9" />
+    {/* Side ears */}
+    <rect x="3" y="17.5" width="3" height="6" rx="1.5" fill="#C7F57A" />
+    <rect x="30" y="17.5" width="3" height="6" rx="1.5" fill="#C7F57A" />
+    {/* Friendly eyes & smile */}
+    <circle cx="13.5" cy="19.5" r="2" fill="#FFFFFF" />
+    <circle cx="22.5" cy="19.5" r="2" fill="#FFFFFF" />
+    <path d="M14 24.2C15.2 25.6 16.5 26.1 18 26.1C19.5 26.1 20.8 25.6 22 24.2" stroke="#D7FA95" strokeWidth="1.9" strokeLinecap="round" />
+  </svg>
+);
+
