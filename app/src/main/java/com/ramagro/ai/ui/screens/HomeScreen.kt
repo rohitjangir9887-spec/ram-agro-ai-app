@@ -135,8 +135,8 @@ fun HomeScreen(
         ServiceTile("schemes", "योजनाएँ", "Schemes", Icons.Default.AccountBalance, c.yellowCard, c.warning) { onNavigate("schemes") }
     )
 
-    val heroPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_hero_farm) else null
-    val leafPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_leaf_scanner) else null
+    val heroPainter = if (LocalInspectionMode.current) painterResource(R.drawable.farmer_mascot) else null
+    val leafPainter = if (LocalInspectionMode.current) painterResource(R.drawable.scanner_leaf) else null
 
     LazyColumn(
         modifier = Modifier
@@ -203,70 +203,127 @@ fun HomeScreen(
             }
         }
 
-        // 2. Hero Agricultural Landscape Banner
+        // 2. Botanical Olive-Green Hero Banner with Farmer Mascot
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(92.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(c.primaryDark)
-            ) {
-                AsyncImage(
-                    model = R.drawable.img_hero_farm,
-                    contentDescription = "Agricultural fields",
-                    placeholder = heroPainter,
-                    error = heroPainter,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xD9064E3B), Color(0x88064E3B), Color(0x44064E3B))
-                            )
+                    .height(116.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF537132), Color(0xFF3F5B28), Color(0xFF2F491F))
                         )
-                )
+                    )
+            ) {
+                // Layered translucent botanical leaves & dew sparkles
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    // Top-left cascading leaf
+                    val leaf1 = Path().apply {
+                        moveTo(-18f, -12f)
+                        quadraticBezierTo(w * 0.16f, h * 0.05f, w * 0.24f, h * 0.72f)
+                        quadraticBezierTo(w * 0.06f, h * 0.65f, -18f, -12f)
+                        close()
+                    }
+                    drawPath(leaf1, color = Color(0xFF9EE344).copy(alpha = 0.26f))
+                    // Mid-left soft ground leaf
+                    val leaf2 = Path().apply {
+                        moveTo(-10f, h + 10f)
+                        quadraticBezierTo(w * 0.08f, h * 0.36f, w * 0.28f, h * 0.38f)
+                        quadraticBezierTo(w * 0.20f, h * 0.88f, -10f, h + 10f)
+                        close()
+                    }
+                    drawPath(leaf2, color = Color(0xFFA5D854).copy(alpha = 0.20f))
+                    // Right framing leaf behind mascot
+                    val leaf3 = Path().apply {
+                        moveTo(w * 0.66f, h + 8f)
+                        quadraticBezierTo(w * 0.68f, h * 0.28f, w * 0.88f, h * 0.06f)
+                        quadraticBezierTo(w * 0.90f, h * 0.62f, w * 0.66f, h + 8f)
+                        close()
+                    }
+                    drawPath(leaf3, color = Color(0xFF7DC132).copy(alpha = 0.32f))
+                    val leaf4 = Path().apply {
+                        moveTo(w + 14f, h + 12f)
+                        quadraticBezierTo(w * 0.88f, h * 0.24f, w * 0.72f, h * 0.12f)
+                        quadraticBezierTo(w * 0.74f, h * 0.74f, w + 14f, h + 12f)
+                        close()
+                    }
+                    drawPath(leaf4, color = Color(0xFF9EE344).copy(alpha = 0.28f))
+                    // Subtle dew sparkles
+                    drawCircle(Color(0xFFD5FA8C).copy(alpha = 0.32f), radius = 4f, center = Offset(w * 0.50f, h * 0.24f))
+                    drawCircle(Color(0xFFB6EC60).copy(alpha = 0.28f), radius = 3f, center = Offset(w * 0.58f, h * 0.68f))
+                    drawCircle(Color(0xFFE3FFAA).copy(alpha = 0.25f), radius = 2.5f, center = Offset(w * 0.38f, h * 0.30f))
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(start = 15.dp, end = 6.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(bottom = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
                             text = t("नमस्ते, ${farmerName.ifBlank { "किसान" }}", "Namaste, ${farmerName.ifBlank { "Farmer" }}"),
-                            fontSize = 17.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(3.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFFA7F3D0), modifier = Modifier.size(13.dp))
-                            Text(locationName, fontSize = 12.sp, color = Color(0xFFE6FFFA), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Surface(
-                        onClick = { onNavigate("natural") },
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color(0x40FFFFFF),
-                        border = BorderStroke(1.dp, Color(0x66FFFFFF)),
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Spa, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                            Text(t("प्राकृतिक खेती", "Natural"), color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Surface(
+                                onClick = { onNavigate("weather") },
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0x33FFFFFF),
+                                border = BorderStroke(1.dp, Color(0x4DFFFFFF))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFFC6F474), modifier = Modifier.size(13.dp))
+                                    Text(locationName.ifBlank { t("स्थान चुनें", "Location") }, fontSize = 11.5.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Surface(
+                                onClick = { onNavigate("natural") },
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0x2EB6EC60),
+                                border = BorderStroke(1.dp, Color(0x55C6F474))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(Icons.Default.Spa, contentDescription = null, tint = Color(0xFFD7FA95), modifier = Modifier.size(12.dp))
+                                    Text(t("प्राकृतिक", "Natural"), color = Color(0xFFD7FA95), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                         }
                     }
+                    AsyncImage(
+                        model = R.drawable.farmer_mascot,
+                        contentDescription = null,
+                        placeholder = heroPainter,
+                        error = heroPainter,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(104.dp)
+                            .align(Alignment.Bottom)
+                    )
                 }
             }
         }
@@ -492,7 +549,7 @@ fun HomeScreen(
                 RaCard(padding = 0.dp, cornerRadius = 16.dp) {
                     Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         AsyncImage(
-                            model = R.drawable.img_leaf_scanner,
+                            model = R.drawable.scanner_leaf,
                             contentDescription = "Leaf scanner preview",
                             placeholder = leafPainter,
                             error = leafPainter,

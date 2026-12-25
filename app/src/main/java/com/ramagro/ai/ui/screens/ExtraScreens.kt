@@ -1,5 +1,6 @@
 package com.ramagro.ai.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,8 +16,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +29,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.ramagro.ai.R
 import com.ramagro.ai.data.model.AgriArticle
 import com.ramagro.ai.data.model.ThemeMode
 import com.ramagro.ai.ui.MainViewModel
@@ -245,34 +252,81 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            RaCard(containerColor = c.primary, borderColor = c.primary) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = prefs.farmerName.ifBlank { if (en) "Farmer" else "किसान मित्र" },
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF547232), Color(0xFF3F5B28), Color(0xFF2F491F))
                         )
-                        Text(
-                            text = if (backendConnected) (if (en) "Cloud Backend Connected" else "क्लाउड बैकएंड जुड़ा हुआ है")
-                            else (if (en) "Offline-first Mode" else "ऑफ़लाइन-प्रथम मोड"),
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 12.sp
-                        )
+                    )
+            ) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val leftLeaf = Path().apply {
+                        moveTo(-16f, -12f)
+                        quadraticBezierTo(w * 0.18f, h * 0.04f, w * 0.28f, h * 0.65f)
+                        quadraticBezierTo(w * 0.05f, h * 0.56f, -16f, -12f)
+                        close()
                     }
+                    drawPath(leftLeaf, color = Color(0xFF9EE344).copy(alpha = 0.24f))
+                    val rightLeaf = Path().apply {
+                        moveTo(w + 14f, -6f)
+                        quadraticBezierTo(w * 0.78f, h * 0.14f, w * 0.70f, h * 0.76f)
+                        quadraticBezierTo(w * 0.90f, h * 0.64f, w + 14f, -6f)
+                        close()
+                    }
+                    drawPath(rightLeaf, color = Color(0xFFB6EC60).copy(alpha = 0.22f))
+                    drawCircle(Color(0xFFD5FA8C).copy(alpha = 0.28f), radius = 3.5f, center = Offset(w * 0.58f, h * 0.22f))
+                    drawCircle(Color(0xFFB6EC60).copy(alpha = 0.22f), radius = 2.5f, center = Offset(w * 0.42f, h * 0.68f))
                 }
-                Spacer(Modifier.height(14.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    HeroStat("${farms.size}", if (en) "Farms" else "खेत")
-                    HeroStat("${reports.size}", if (en) "Reports" else "रिपोर्ट")
-                    HeroStat("${tokens.size}", if (en) "Tokens" else "टोकन")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    AsyncImage(
+                        model = R.drawable.farmer_mascot,
+                        contentDescription = prefs.farmerName.ifBlank { if (en) "Farmer" else "किसान मित्र" },
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFDCE8C8))
+                            .border(2.5.dp, Color.White.copy(alpha = 0.92f), CircleShape)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = prefs.farmerName.ifBlank { if (en) "Farmer" else "किसान मित्र" },
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 19.sp
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = if (backendConnected) (if (en) "Cloud Backend Connected · 100% Free" else "क्लाउड बैकएंड जुड़ा · 100% मुफ़्त")
+                        else (if (en) "Offline-first Mode · 100% Free" else "ऑफ़लाइन-प्रथम मोड · 100% मुफ़्त"),
+                        color = Color(0xFFD7FA95),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceAround
+                    ) {
+                        HeroStat("${farms.size}", if (en) "Farms" else "खेत")
+                        HeroStat("${reports.size}", if (en) "Reports" else "रिपोर्ट")
+                        HeroStat("${tokens.size}", if (en) "Tokens" else "टोकन")
+                    }
                 }
             }
         }
