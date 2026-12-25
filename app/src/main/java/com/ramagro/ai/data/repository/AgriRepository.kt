@@ -33,6 +33,10 @@ class AgriRepository(
         list.mapNotNull { it.toModel() }
     }
 
+    val pestReportsFlow: Flow<List<PestRadarReport>> = db.pestReportDao().observeReports().map { list ->
+        list.map { it.toRadarModel() }
+    }
+
     suspend fun ensureSeeded() {
         if (db.faqDao().countFaq() == 0) {
             db.faqDao().insertAll(AgriData.CERTIFIED_FAQ_SEED)
@@ -44,7 +48,8 @@ class AgriRepository(
                     NotificationEntity(
                         type = "weather",
                         title = "मौसम जाँच उपलब्ध",
-                        body = "अपनी लोकेशन के लिए ताज़ा MET Norway मौसम और स्प्रे समय जाँचें।",
+                        body = "अपनी लोकेशन के लिए ताज़ा Open-Meteo / MET Norway मौसम और स्प्रे समय जाँचें।",
+                        dedupeKey = "seed_wx_intro",
                         isRead = false,
                         createdAt = now
                     ),
@@ -52,6 +57,7 @@ class AgriRepository(
                         type = "tip",
                         title = "फ़सल जाँच सुरक्षा",
                         body = "गलत पहचान से बचने के लिए स्कैन करने से पहले हमेशा सही फ़सल चुनें।",
+                        dedupeKey = "seed_scan_intro",
                         isRead = false,
                         createdAt = now
                     )
@@ -84,6 +90,27 @@ class AgriRepository(
 
     suspend fun deleteReport(id: String) = db.reportDao().deleteReport(id)
     suspend fun markAllNotificationsRead() = db.notificationDao().markAllRead()
+
+    suspend fun insertDedupedNotification(type: String, title: String, body: String, dedupeKey: String): Boolean {
+        if (dedupeKey.isNotBlank() && db.notificationDao().countByDedupeKey(dedupeKey) > 0) return false
+        db.notificationDao().insertAll(
+            listOf(NotificationEntity(type = type, title = title, body = body, dedupeKey = dedupeKey, isRead = false, createdAt = nowIso()))
+        )
+        return true
+    }
+
+    suspend fun addPestReport(report: PestRadarReport): Boolean {
+        val dup = db.pestReportDao().findDuplicate(report.crop, report.pestOrDisease, report.observationDate)
+        if (dup != null) return false
+        db.pestReportDao().insertReport(report.toEntity())
+        return true
+    }
+
+    suspend fun updatePestReport(id: String, symptoms: String, severity: String, revisionNote: String) {
+        db.pestReportDao().updateReport(id, symptoms, severity, revisionNote, todayDate())
+    }
+
+    suspend fun deletePestReport(id: String) = db.pestReportDao().deleteReport(id)
 
     suspend fun addChatMessage(role: String, text: String, source: String = "") {
         db.chatDao().insertChat(ChatEntity(role = role, text = text, source = source, createdAt = nowIso()))
@@ -184,4 +211,55 @@ class AgriRepository(
             createdAt = createdAt
         )
     }.getOrNull()
+
+    private fun PestRadarReport.toEntity() = PestReportEntity(
+        id = id.ifBlank { "pr_${System.currentTimeMillis()}" },
+        category = category.name,
+        crop = crop,
+        pestOrDisease = pestOrDisease,
+        symptoms = symptoms,
+        cropStage = cropStage,
+        severity = severity,
+        observationDate = observationDate,
+        lastUpdatedDate = lastUpdatedDate,
+        locationLabel = locationLabel,
+        approxLat = approxLat,
+        approxLng = approxLng,
+        isDistrictLevelOnly = isDistrictLevelOnly,
+        source = source,
+        sourceUrl = sourceUrl,
+        verificationNote = verificationNote,
+        photoPath = photoPath,
+        guidance = guidance,
+        naturalAlternative = naturalAlternative,
+        isUserOwned = isUserOwned,
+        consentGiven = consentGiven,
+        revisionNote = revisionNote,
+        createdAt = nowIso()
+    )
+
+    private fun PestReportEntity.toRadarModel() = PestRadarReport(
+        id = id,
+        category = runCatching { PestReportCategory.valueOf(category) }.getOrDefault(PestReportCategory.UNVERIFIED_FARMER),
+        crop = crop,
+        pestOrDisease = pestOrDisease,
+        symptoms = symptoms,
+        cropStage = cropStage,
+        severity = severity,
+        observationDate = observationDate,
+        lastUpdatedDate = lastUpdatedDate,
+        locationLabel = locationLabel,
+        approxLat = approxLat,
+        approxLng = approxLng,
+        isDistrictLevelOnly = isDistrictLevelOnly,
+        source = source,
+        sourceUrl = sourceUrl,
+        verificationNote = verificationNote,
+        photoPath = photoPath,
+        guidance = guidance,
+        naturalAlternative = naturalAlternative,
+        isUserOwned = isUserOwned,
+        consentGiven = consentGiven,
+        revisionNote = revisionNote
+    )
 }

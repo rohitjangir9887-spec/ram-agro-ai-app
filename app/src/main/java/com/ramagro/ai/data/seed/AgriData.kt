@@ -23,8 +23,10 @@ object AgriData {
     )
 
     val BIGHA_PRESETS = listOf(
-        BighaPreset("pucca", "पक्का बीघा (राज.)", 2529.285),
-        BighaPreset("kachha", "कच्चा बीघा (स्थानीय)", 1618.74)
+        BighaPreset("pucca", "पक्का बीघा (राज./UP)", 2529.285),
+        BighaPreset("kachha", "कच्चा बीघा (स्थानीय)", 1618.74),
+        BighaPreset("up_kachha", "कच्चा बीघा (पूर्वी UP)", 843.0),
+        BighaPreset("custom", "कस्टम बीघा (m²)", 2529.285)
     )
 
     val SEED_SPECS = mapOf(
@@ -38,11 +40,91 @@ object AgriData {
 
     val SCAN_CROPS = listOf("गेहूँ", "सरसों", "टमाटर", "प्याज़", "धान", "बाजरा", "कपास", "चना", "अन्य / पक्का नहीं")
 
-    val OUTBREAK_ALERTS = listOf(
-        OutbreakAlert("o1", "पीला रतुआ · गेहूँ", "सांगानेर", "8 किमी", "Watch", 26.835, 75.798),
-        OutbreakAlert("o2", "माहू कीट · सरसों", "चोमू", "14 किमी", "Alert", 27.167, 75.724),
-        OutbreakAlert("o3", "अगेती झुलसा · टमाटर", "बगरू", "18 किमी", "Low", 26.814, 75.552)
+    // Manual State / District / Village presets when GPS is denied or unavailable
+    val REGION_PRESETS = listOf(
+        RegionPreset("राजस्थान", "जयपुर", "सांगानेर", 26.8226, 75.7924),
+        RegionPreset("राजस्थान", "जयपुर", "चोमू", 27.1672, 75.7241),
+        RegionPreset("राजस्थान", "सीकर", "सीकर मुख्यालय", 27.6094, 75.1399),
+        RegionPreset("राजस्थान", "सीकर", "फ़तेहपुर", 27.9946, 74.9562),
+        RegionPreset("राजस्थान", "अलवर", "अलवर मुख्यालय", 27.5530, 76.6346),
+        RegionPreset("राजस्थान", "कोटा", "कोटा मुख्यालय", 25.2138, 75.8648),
+        RegionPreset("राजस्थान", "जोधपुर", "जोधपुर मुख्यालय", 26.2389, 73.0243),
+        RegionPreset("राजस्थान", "बीकानेर", "बीकानेर मुख्यालय", 28.0229, 73.3119),
+        RegionPreset("राजस्थान", "श्रीगंगानगर", "सूरतगढ़", 29.3228, 73.8989),
+        RegionPreset("राजस्थान", "नागौर", "मेड़ता सिटी", 26.6476, 74.0341),
+        RegionPreset("हरियाणा", "हिसार", "हिसार मुख्यालय", 29.1492, 75.7217),
+        RegionPreset("मध्य प्रदेश", "इंदौर", "इंदौर मुख्यालय", 22.7196, 75.8577),
+        RegionPreset("उत्तर प्रदेश", "आगरा", "आगरा मुख्यालय", 27.1767, 78.0081)
     )
+
+    // Official government surveillance portals — disabled-by-default API adapters (no scraping or invented endpoints)
+    val GOV_ADAPTERS = listOf(
+        GovAdapterStatus(
+            id = "npss",
+            name = "ICAR NPSS (National Pest Surveillance System)",
+            enabledByDefault = false,
+            statusLabelHi = "आधिकारिक पोर्टल लिंक (API स्वीकृति आवश्यक)",
+            statusLabelEn = "Portal link only (API approval required)",
+            detailHi = "सार्वजनिक तृतीय-पक्ष लाइव API सत्यापित नहीं है। लॉगिन बायपास या स्क्रैपिंग नहीं की जाती।",
+            detailEn = "No unrestricted public third-party live API verified. Official portal linked without scraping.",
+            portalUrl = "https://npss.dac.gov.in/",
+            licenseNote = "Govt of India / ICAR terms apply"
+        ),
+        GovAdapterStatus(
+            id = "bhuvan_pest",
+            name = "ISRO Bhuvan Pest / Disease Surveillance",
+            enabledByDefault = false,
+            statusLabelHi = "आधिकारिक पोर्टल लिंक (अधिकृत एक्सेस आवश्यक)",
+            statusLabelEn = "Portal link only (authorized access required)",
+            detailHi = "सत्यापित सार्वजनिक API नहीं। भौगोलिक अवलोकन आधिकारिक Bhuvan पोर्टल पर देखें।",
+            detailEn = "No verified unrestricted public API. View official observations directly on Bhuvan.",
+            portalUrl = "https://bhuvan-app1.nrsc.gov.in/pest/pest.php",
+            licenseNote = "NRSC / ISRO usage terms apply"
+        ),
+        GovAdapterStatus(
+            id = "imd_kalp",
+            name = "IMD KALP Agromet WebGIS",
+            enabledByDefault = false,
+            statusLabelHi = "आधिकारिक लिंक",
+            statusLabelEn = "Official link",
+            detailHi = "फ़सल अवस्था आधारित कृषि मौसम व कीट-रोग जोखिम सलाह।",
+            detailEn = "Crop-stage agricultural weather and pest/disease risk advisories.",
+            portalUrl = "https://webgis.imd.gov.in/agro/",
+            licenseNote = "IMD India public advisory terms"
+        ),
+        GovAdapterStatus(
+            id = "imd_block",
+            name = "IMD District / Block Agromet Bulletins",
+            enabledByDefault = false,
+            statusLabelHi = "आधिकारिक बुलेटिन लिंक",
+            statusLabelEn = "Official bulletin link",
+            detailHi = "ज़िला व ब्लॉक स्तर के नवीनतम कृषि मौसम बुलेटिन।",
+            detailEn = "Current district and block level agromet advisories.",
+            portalUrl = "https://mausam.imd.gov.in/responsive/agromet_adv_ser_block_current_en.php",
+            licenseNote = "IMD India public advisory terms"
+        ),
+        GovAdapterStatus(
+            id = "rajkisan",
+            name = "Rajasthan Raj Kisan Sathi",
+            enabledByDefault = false,
+            statusLabelHi = "आधिकारिक राज्य पोर्टल",
+            statusLabelEn = "Official state portal",
+            detailHi = "राजस्थान कृषि सलाह, अनुदान एवं किसान सेवाएँ।",
+            detailEn = "Rajasthan agricultural advisories, subsidies, and farmer services.",
+            portalUrl = "https://rajkisan.rajasthan.gov.in/",
+            licenseNote = "Govt of Rajasthan terms"
+        )
+    )
+
+    val MAP_GOV_LINKS = listOf(
+        Triple("राजस्थान भू-नक्शा (BhuNaksha)", "Kharsa / Village Cadastral Maps", "https://bhunaksha.rajasthan.gov.in/"),
+        Triple("ISRO Bhuvan 2D", "Satellite, Drainage & Land-Use", "https://bhuvan-app1.nrsc.gov.in/bhuvan2d/bhuvan/bhuvan2d.php"),
+        Triple("ISRO Bhuvan Panchayat", "Rural Water & Planning Layers", "https://bhuvanpanchayat.nrsc.gov.in/"),
+        Triple("SoilGrids Web Map (ISRIC)", "Coarse Global Soil Model (WMS/Viewer)", "https://maps.isric.org/soilgrids.html"),
+        Triple("Copernicus Data Space", "Sentinel-2 (10m) NDVI/NDWI Source", "https://dataspace.copernicus.eu/"),
+        Triple("IMD Mausamgram", "Official Village Forecast", "https://mausamgram.imd.gov.in/")
+    )
+
 
     val OFFLINE_MANDI = listOf(
         MandiItem("m1", "खीरा मध्यम", "सीकर", "23 दिसंबर", 1450, 0.0, "Q"),

@@ -72,6 +72,7 @@ private fun RamAgroAppRoot(vm: MainViewModel) {
     val calcs by vm.calculations.collectAsState()
     val locationName by vm.locationName.collectAsState()
     val weather by vm.weather.collectAsState()
+    val radarReports by vm.radarReports.collectAsState()
     val unreadCount by vm.unreadCount.collectAsState()
     val speakingId by vm.speakingId.collectAsState()
     val activeReport by vm.activeReport.collectAsState()
@@ -110,9 +111,14 @@ private fun RamAgroAppRoot(vm: MainViewModel) {
                 ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
         }.getOrNull()
         if (loc != null) {
-            vm.updateCoords(loc.latitude, loc.longitude, notify = true)
+            vm.updateCoords(
+                lat = loc.latitude,
+                lng = loc.longitude,
+                accuracyM = if (loc.hasAccuracy()) loc.accuracy else null,
+                notify = true
+            )
         } else {
-            vm.showToast(if (en) "GPS signal pending — showing Jaipur" else "GPS सिग्नल नहीं मिला — जयपुर दिखाया जा रहा है")
+            vm.showToast(if (en) "GPS signal pending — choose district manually" else "GPS सिग्नल नहीं मिला — जिला मैन्युअली चुनें")
         }
     }
 
@@ -201,13 +207,14 @@ private fun RamAgroAppRoot(vm: MainViewModel) {
                             locationName = locationName,
                             weather = weather,
                             savedFarms = farms,
+                            radarReports = radarReports,
                             mandiItems = vm.mandiItems,
                             articles = vm.articles,
                             unreadCount = unreadCount,
                             nimKeySet = prefs.nimApiKey.isNotBlank(),
                             speakingId = speakingId,
                             onToggleLang = { vm.toggleLang() },
-                            onRefreshWeather = { vm.refreshWeather(true) },
+                            onRefreshWeather = { vm.refreshWeather(true, force = true) },
                             onToggleSpeak = { id, text -> vm.toggleSpeak(id, text) },
                             onNavigate = { navigate(it) },
                             onOpenScanner = { mode ->
@@ -237,6 +244,7 @@ private fun RamAgroAppRoot(vm: MainViewModel) {
                         )
 
                         "weather" -> WeatherScreen(
+                            vm = vm,
                             lang = lang,
                             locationName = locationName,
                             weather = weather,
@@ -277,7 +285,14 @@ private fun RamAgroAppRoot(vm: MainViewModel) {
                                 vm.scanInitialImage = ""
                                 navigate("scanner")
                             },
-                            onToggleSpeak = { id, text -> vm.toggleSpeak(id, text) }
+                            onToggleSpeak = { id, text -> vm.toggleSpeak(id, text) },
+                            onReportToRadar = { rep ->
+                                vm.radarPrefillCrop = rep.crop
+                                vm.radarPrefillSymptoms = rep.diseaseName
+                                vm.radarPrefillPhoto = rep.imagePath
+                                vm.radarOpenSubmitForm = true
+                                navigate("radar")
+                            }
                         )
 
                         "reports" -> ReportsScreen(
@@ -321,6 +336,20 @@ private fun RamAgroAppRoot(vm: MainViewModel) {
                                 vm.mapStartMeasure = false
                                 navigate("calculator")
                             }
+                        )
+
+                        "radar" -> PestRadarScreen(
+                            vm = vm,
+                            lang = lang,
+                            prefillCrop = vm.radarPrefillCrop,
+                            prefillSymptoms = vm.radarPrefillSymptoms,
+                            prefillPhoto = vm.radarPrefillPhoto,
+                            openSubmitInitially = vm.radarOpenSubmitForm,
+                            onBack = {
+                                vm.radarOpenSubmitForm = false
+                                goBack()
+                            },
+                            onOpenMap = { navigate("map") }
                         )
 
                         "calculator" -> CalculatorScreen(

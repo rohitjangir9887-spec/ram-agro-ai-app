@@ -225,6 +225,7 @@ fun ProfileScreen(
         Triple("reports", if (en) "Reports" else "रिपोर्ट्स", Icons.Default.Description),
         Triple("weather", if (en) "Weather" else "मौसम", Icons.Default.WbSunny),
         Triple("map", if (en) "Live Map" else "खेत नक्शा", Icons.Default.Map),
+        Triple("radar", if (en) "Pest Radar" else "कीट/रोग रडार", Icons.Default.Radar),
         Triple("calculator", if (en) "Fertilizer Calc" else "खाद गणना", Icons.Default.Calculate),
         Triple("graincalc", if (en) "Seeds & Soil" else "बीज/मिट्टी", Icons.Default.Spa),
         Triple("token", if (en) "QR Token" else "QR टोकन", Icons.Default.QrCode2),

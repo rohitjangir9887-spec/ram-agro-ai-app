@@ -11,19 +11,24 @@ import androidx.lifecycle.viewModelScope
 import com.ramagro.ai.RamAgroApp
 import com.ramagro.ai.data.local.*
 import com.ramagro.ai.data.model.*
+import com.ramagro.ai.data.remote.TileJsonInfo
 import com.ramagro.ai.data.repository.AgriRepository
 import com.ramagro.ai.data.seed.AgriData
+import com.ramagro.ai.util.AlertNotifier
 import com.ramagro.ai.util.GeoMath
 import com.ramagro.ai.util.TtsHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     val repo: AgriRepository = (application as RamAgroApp).repository
     val tts = TtsHelper(application)
+    private val json = Json { ignoreUnknownKeys = true }
 
     val prefs: StateFlow<UserPrefs> = repo.prefs.prefsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPrefs())
@@ -35,7 +40,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val reports: StateFlow<List<ScanReport>> = repo.reportsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AgriData.INITIAL_REPORTS)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val userPestReports: StateFlow<List<PestRadarReport>> = repo.pestReportsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val plots: StateFlow<List<PlotEntity>> = repo.plotsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -58,14 +66,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _coords = MutableStateFlow(GeoPoint(26.9124, 75.7873))
     val coords: StateFlow<GeoPoint> = _coords.asStateFlow()
 
+    private val _gpsAccuracyM = MutableStateFlow<Float?>(null)
+    val gpsAccuracyM: StateFlow<Float?> = _gpsAccuracyM.asStateFlow()
+
     private val _locationName = MutableStateFlow("Jaipur, RJ")
     val locationName: StateFlow<String> = _locationName.asStateFlow()
 
-    private val _weather = MutableStateFlow(WeatherData())
+    private val _weather = MutableStateFlow(WeatherData(status = WeatherLoadStatus.LOADING))
     val weather: StateFlow<WeatherData> = _weather.asStateFlow()
 
     private val _isOnline = MutableStateFlow(checkOnline(application))
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
+
+    private val _gbifReports = MutableStateFlow<List<PestRadarReport>>(emptyList())
+    val gbifReports: StateFlow<List<PestRadarReport>> = _gbifReports.asStateFlow()
+
+    // Combined honest radar feed: Category A (none unless official API approved) + B (local user/opt-in GBIF) + C (weather-risk model)
+    val radarReports: StateFlow<List<PestRadarReport>> = combine(
+        userPestReports, _gbifReports, _weather, _locationName
+    ) { local, gbif, wx, loc ->
+        val wxRisks = GeoMath.computeWeatherPestRisks(wx, loc, GeoMath.todayIstDate())
+        local + gbif + wxRisks
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val savedLocations: StateFlow<List<SavedLocation>> = prefs.map { p ->
+        runCatching {
+            if (p.savedLocationsJson.isBlank()) emptyList()
+            else json.decodeFromString<List<SavedLocation>>(p.savedLocationsJson)
+        }.getOrDefault(emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _posts = MutableStateFlow(AgriData.INITIAL_POSTS)
     val posts: StateFlow<List<CommunityPost>> = _posts.asStateFlow()
@@ -91,6 +120,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _loadingEnv = MutableStateFlow(false)
     val loadingEnv: StateFlow<Boolean> = _loadingEnv.asStateFlow()
 
+    private val _satelliteInfo = MutableStateFlow<TileJsonInfo?>(null)
+    val satelliteInfo: StateFlow<TileJsonInfo?> = _satelliteInfo.asStateFlow()
+
+    private val _terrainInfo = MutableStateFlow<TileJsonInfo?>(null)
+    val terrainInfo: StateFlow<TileJsonInfo?> = _terrainInfo.asStateFlow()
+
     private val _speakingId = MutableStateFlow<String?>(null)
     val speakingId: StateFlow<String?> = _speakingId.asStateFlow()
 
@@ -109,6 +144,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var bazaarInitialTab: Int = 0
     var initialGptQuestion: String = ""
     var initialArticleId: String? = null
+    var radarPrefillCrop: String = ""
+    var radarPrefillSymptoms: String = ""
+    var radarPrefillPhoto: String = ""
+    var radarOpenSubmitForm: Boolean = false
 
     private val cm = application.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -118,7 +157,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch { repo.ensureSeeded() }
-        refreshWeather(false)
+        refreshWeather(showFeedback = false, force = false)
+        viewModelScope.launch {
+            _satelliteInfo.value = repo.api.fetchMapterhornTileJson(terrain = false)
+            _terrainInfo.value = repo.api.fetchMapterhornTileJson(terrain = true)
+        }
         runCatching {
             val req = NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -128,6 +171,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             prefs.map { it.backendUrl }.distinctUntilChanged().collect { url ->
                 _backendConnected.value = repo.api.checkBackendHealth(url)
+            }
+        }
+        viewModelScope.launch {
+            prefs.map { it.gbifEnabled }.distinctUntilChanged().collect { enabled ->
+                if (enabled) refreshGbif() else _gbifReports.value = emptyList()
             }
         }
     }
@@ -142,7 +190,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun showToast(msg: String) {
         viewModelScope.launch {
             _toast.value = msg
-            delay(2500)
+            delay(2600)
             if (_toast.value == msg) _toast.value = ""
         }
     }
@@ -150,7 +198,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLang(lang: String) {
         viewModelScope.launch {
             repo.prefs.setLang(lang)
-            refreshWeather(false)
+            refreshWeather(showFeedback = false, force = true)
         }
     }
 
@@ -158,14 +206,84 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { repo.prefs.setThemeMode(mode) }
     fun saveFarmerName(name: String) = viewModelScope.launch { repo.prefs.setFarmerName(name.trim()) }
     fun completeOnboarding() = viewModelScope.launch { repo.prefs.setOnboarded(true) }
+
+    fun setBighaConfig(type: String, customSqm: Double = prefs.value.customBighaSqm) {
+        viewModelScope.launch { repo.prefs.setBighaConfig(type, customSqm) }
+    }
+
     fun toggleWeatherAlert() = viewModelScope.launch {
         val next = !prefs.value.weatherAlert
         repo.prefs.setWeatherAlert(next)
         showToast(if (prefs.value.lang == "en") {
-            if (next) "Daily alert preference saved" else "Daily alert disabled"
+            if (next) "Weather alert preference enabled" else "Weather alert disabled"
         } else {
-            if (next) "दैनिक मौसम सूचना प्राथमिकता सेव हुई" else "दैनिक मौसम सूचना बंद"
+            if (next) "मौसम चेतावनी सूचना चालू की गई" else "मौसम चेतावनी सूचना बंद"
         })
+    }
+
+    fun toggleDiseaseAlert() = viewModelScope.launch {
+        val next = !prefs.value.diseaseAlert
+        repo.prefs.setDiseaseAlert(next)
+        showToast(if (prefs.value.lang == "en") {
+            if (next) "Disease radar alert preference enabled" else "Disease radar alert disabled"
+        } else {
+            if (next) "कीट/रोग सूचना चालू की गई (केवल सत्यापित रिपोर्ट हेतु)" else "कीट/रोग सूचना बंद"
+        })
+    }
+
+    fun toggleGbifAdapter() = viewModelScope.launch {
+        val next = !prefs.value.gbifEnabled
+        repo.prefs.setGbifEnabled(next)
+        if (next) {
+            showToast(if (prefs.value.lang == "en") "GBIF species occurrences enabled (not outbreaks)" else "GBIF प्रजाति अवलोकन चालू (पुष्ट प्रकोप नहीं)")
+        } else {
+            _gbifReports.value = emptyList()
+        }
+    }
+
+    fun refreshGbif() {
+        viewModelScope.launch {
+            val pt = _coords.value
+            _gbifReports.value = repo.api.fetchGbifOccurrences(pt.lat, pt.lng)
+        }
+    }
+
+    fun saveCurrentLocationAsFavorite() {
+        viewModelScope.launch {
+            val list = savedLocations.value.toMutableList()
+            val cur = _coords.value
+            val nm = _locationName.value
+            if (list.any { it.name.equals(nm, true) }) {
+                showToast(if (prefs.value.lang == "en") "Location already saved" else "यह स्थान पहले से सेव है")
+                return@launch
+            }
+            list.add(SavedLocation("loc_${System.currentTimeMillis()}", nm, cur.lat, cur.lng))
+            repo.prefs.setSavedLocationsJson(json.encodeToString(list.takeLast(8)))
+            showToast(if (prefs.value.lang == "en") "Saved $nm" else "$nm पसंदीदा स्थानों में जुड़ा")
+        }
+    }
+
+    fun selectSavedLocation(loc: SavedLocation) {
+        _locationName.value = loc.name
+        _coords.value = GeoPoint(loc.lat, loc.lng)
+        _gpsAccuracyM.value = null
+        refreshWeather(showFeedback = true, force = false)
+        if (prefs.value.gbifEnabled) refreshGbif()
+    }
+
+    fun removeSavedLocation(id: String) {
+        viewModelScope.launch {
+            val next = savedLocations.value.filterNot { it.id == id }
+            repo.prefs.setSavedLocationsJson(json.encodeToString(next))
+        }
+    }
+
+    fun selectRegionPreset(preset: RegionPreset) {
+        _locationName.value = "${preset.village}, ${preset.district}"
+        _coords.value = GeoPoint(preset.lat, preset.lng)
+        _gpsAccuracyM.value = null
+        refreshWeather(showFeedback = true, force = true)
+        if (prefs.value.gbifEnabled) refreshGbif()
     }
 
     fun toggleFavorite(key: String) = viewModelScope.launch { repo.prefs.toggleFavorite(key) }
@@ -181,7 +299,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repo.prefs.setFarmerName(farmerName.trim().ifBlank { "रोहित" })
             repo.prefs.saveAdminConfig(backendUrl, nimKey, nimModel)
             _backendConnected.value = repo.api.checkBackendHealth(backendUrl)
-            showToast(if (prefs.value.lang == "en") "Profile & API settings saved" else "सेटिंग्स व API कुंजी सेव हो गईं")
+            showToast(if (prefs.value.lang == "en") "Profile & API settings saved" else "सेटिंग्स सेव हो गईं")
         }
     }
 
@@ -190,26 +308,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showToast(if (prefs.value.lang == "en") "NVIDIA NIM key cleared" else "NVIDIA NIM API Key हटाई गई")
     }
 
-    fun refreshWeather(showFeedback: Boolean) {
+    fun refreshWeather(showFeedback: Boolean, force: Boolean = true) {
         viewModelScope.launch {
             val pt = _coords.value
             val lang = prefs.value.lang
-            runCatching {
-                repo.api.fetchWeather(pt.lat, pt.lng, lang)
-            }.onSuccess {
-                _weather.value = it
-                if (showFeedback) showToast(if (lang == "en") "Weather updated" else "मौसम अपडेट हो गया")
-            }.onFailure {
-                if (showFeedback) showToast(if (lang == "en") "Showing cached weather (offline)" else "ऑफ़लाइन: पुराना मौसम डेटा दिख रहा है")
+            if (_weather.value.status != WeatherLoadStatus.READY) {
+                _weather.value = WeatherData(status = WeatherLoadStatus.LOADING)
+            }
+            val result = repo.api.fetchWeather(pt.lat, pt.lng, lang, forceRefresh = force)
+            _weather.value = result
+            if (showFeedback) {
+                when {
+                    result.status == WeatherLoadStatus.ERROR -> showToast(result.errorMessage)
+                    result.isStale -> showToast(if (lang == "en") "Offline — showing stale cached forecast" else "ऑफ़लाइन — पुराना कैश मौसम दिख रहा है")
+                    result.fallbackUsed -> showToast(if (lang == "en") "Updated via MET Norway fallback" else "MET Norway बैकअप से मौसम अपडेट हुआ")
+                    else -> showToast(if (lang == "en") "Weather updated (${result.source})" else "मौसम अपडेट हो गया (${result.source})")
+                }
+            }
+            // Emit deduped local notification for severe model weather warnings if user opted in
+            if (prefs.value.weatherAlert && result.status == WeatherLoadStatus.READY && !result.isStale) {
+                val today = GeoMath.todayIstDate()
+                result.warnings.filter { it.severity == "high" }.forEach { w ->
+                    val key = "wx_${w.id}_$today"
+                    if (repo.insertDedupedNotification("weather", w.title, w.detail, key)) {
+                        AlertNotifier.showLocalAlert(getApplication(), key.hashCode(), w.title, w.detail)
+                    }
+                }
             }
         }
     }
 
-    fun updateCoords(lat: Double, lng: Double, notify: Boolean = true) {
+    fun updateCoords(lat: Double, lng: Double, accuracyM: Float? = null, notify: Boolean = true) {
+        if (!GeoMath.isValidCoordinate(lat, lng)) {
+            showToast(if (prefs.value.lang == "en") "Invalid GPS coordinates ignored" else "अमान्य GPS निर्देशांक अनदेखा किए गए")
+            return
+        }
         _coords.value = GeoPoint(lat, lng)
+        _gpsAccuracyM.value = accuracyM
         viewModelScope.launch {
             repo.api.reverseGeocode(lat, lng, prefs.value.lang)?.let { _locationName.value = it }
-            refreshWeather(notify)
+            refreshWeather(showFeedback = notify, force = true)
+            if (prefs.value.gbifEnabled) refreshGbif()
         }
     }
 
@@ -220,9 +359,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (found != null) {
                 _locationName.value = found.first
                 _coords.value = GeoPoint(found.second.first, found.second.second)
-                refreshWeather(true)
+                _gpsAccuracyM.value = null
+                refreshWeather(showFeedback = true, force = true)
+                if (prefs.value.gbifEnabled) refreshGbif()
             } else {
-                showToast(if (prefs.value.lang == "en") "Place not found or offline" else "स्थान नहीं मिला या ऑफ़लाइन")
+                showToast(if (prefs.value.lang == "en") "Place not found — try manual State/District picker" else "स्थान नहीं मिला — मैनुअल ज़िला चुनें")
             }
         }
     }
@@ -234,6 +375,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _soil.value = repo.api.fetchSoilGridsEstimate(pt.lat, pt.lng)
             _nasaRain.value = repo.api.fetchNasaPowerHistory(pt.lat, pt.lng)
             _loadingEnv.value = false
+        }
+    }
+
+    // Pest & Disease Radar submissions (privacy-first, duplicate check, local-only until official backend exists)
+    fun submitFarmerPestReport(
+        crop: String,
+        pestOrDisease: String,
+        symptoms: String,
+        cropStage: String,
+        severity: String,
+        observationDate: String,
+        photoPath: String,
+        includeGpsConsent: Boolean,
+        locationLabel: String
+    ) {
+        viewModelScope.launch {
+            val cur = _coords.value
+            val (fLat, fLng) = if (includeGpsConsent && GeoMath.isValidCoordinate(cur.lat, cur.lng)) {
+                GeoMath.fuzzCoordinateForPrivacy(cur.lat, cur.lng)
+            } else null to null
+            val rep = PestRadarReport(
+                id = "usr_${System.currentTimeMillis()}",
+                category = PestReportCategory.UNVERIFIED_FARMER,
+                crop = crop.trim().ifBlank { "अन्य फ़सल" },
+                pestOrDisease = pestOrDisease.trim().ifBlank { "असत्यापित लक्षण" },
+                symptoms = symptoms.trim(),
+                cropStage = cropStage.trim().ifBlank { "अज्ञात" },
+                severity = severity,
+                observationDate = observationDate.ifBlank { GeoMath.todayIstDate() },
+                lastUpdatedDate = GeoMath.todayIstDate(),
+                locationLabel = locationLabel.ifBlank { _locationName.value },
+                approxLat = fLat,
+                approxLng = fLng,
+                isDistrictLevelOnly = (fLat == null || fLng == null),
+                source = "किसान अवलोकन (इस डिवाइस पर स्थानीय)",
+                verificationNote = "असत्यापित किसान रिपोर्ट — विशेषज्ञ पुष्टि लंबित",
+                photoPath = photoPath,
+                guidance = "कृपया नज़दीकी KVK या किसान कॉल सेंटर (1800-180-1551) से पुष्टि करवाएँ।",
+                naturalAlternative = "निगरानी जारी रखें; बिना पुष्टि के रासायनिक छिड़काव से बचें।",
+                isUserOwned = true,
+                consentGiven = includeGpsConsent
+            )
+            val added = repo.addPestReport(rep)
+            if (added) {
+                showToast(if (prefs.value.lang == "en") "Observation saved locally (privacy applied)" else "रिपोर्ट स्थानीय रूप से सेव हुई (निजता सुरक्षित)")
+            } else {
+                showToast(if (prefs.value.lang == "en") "Duplicate report detected for same crop/date" else "इसी फ़सल व तारीख की डुप्लीकेट रिपोर्ट पहले से मौजूद है")
+            }
+        }
+    }
+
+    fun updateFarmerPestReport(id: String, symptoms: String, severity: String, note: String) {
+        viewModelScope.launch {
+            repo.updatePestReport(id, symptoms.trim(), severity, note.trim())
+            showToast(if (prefs.value.lang == "en") "Report updated" else "रिपोर्ट अपडेट हो गई")
+        }
+    }
+
+    fun deleteFarmerPestReport(id: String) {
+        viewModelScope.launch {
+            repo.deletePestReport(id)
+            showToast(if (prefs.value.lang == "en") "Report deleted & consent withdrawn" else "रिपोर्ट हटाई गई व सहमति वापस ली गई")
         }
     }
 
@@ -271,9 +474,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Reports & Scanner
-    fun openReport(report: ScanReport) {
-        _activeReport.value = report
-    }
+    fun openReport(report: ScanReport) { _activeReport.value = report }
 
     fun analyzeAndSaveScan(mode: String, crop: String, part: String, imagePath: String): ScanReport {
         val cleanCrop = if (crop == "अन्य / पक्का नहीं") "" else crop
@@ -294,7 +495,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Farms & Diary
-    fun addFarm(name: String, crop: String, bigha: Double, sowingDate: String, source: String = "manual", plotCode: String = "") {
+    fun addFarm(name: String, crop: String, bigha: Double, sowingDate: String, notes: String = "", source: String = "manual", plotCode: String = "") {
         viewModelScope.launch {
             val safeBigha = bigha.coerceAtLeast(0.1)
             repo.saveFarm(
@@ -307,6 +508,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     areaSqm = (safeBigha * 2529.285).roundToInt(),
                     plotCode = plotCode,
                     sowingDate = sowingDate,
+                    notes = notes.trim(),
                     source = source,
                     createdAt = repo.nowIso()
                 )
@@ -328,7 +530,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 crop = f?.crop ?: "गेहूँ",
                 activity = activity,
                 note = note.trim().ifBlank { activity },
-                date = repo.todayDate(),
+                date = GeoMath.todayIstDate(),
                 createdAt = repo.nowIso()
             )
         )
@@ -337,32 +539,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteDiaryEntry(id: Long) = viewModelScope.launch { repo.deleteDiary(id) }
 
-    // Map Plot Save
-    fun savePlotAndFarm(name: String, crop: String, area: FieldAreaResult): String {
+    // Map Plot Save (preserves polygon JSON & perimeter)
+    fun savePlotAndFarm(name: String, crop: String, sowingDate: String, notes: String, points: List<GeoPoint>, area: FieldAreaResult): String {
         val code = "PLOT-${(10000..89999).random()}"
         val finalName = name.ifBlank { "खेत $code" }
+        val polyJson = if (points.size >= 3) GeoMath.exportGeoJson(finalName, crop, points) else ""
         viewModelScope.launch {
             repo.savePlot(
                 PlotEntity(
-                    plotCode = code,
-                    name = finalName,
-                    crop = crop,
-                    areaBigha = area.bigha,
-                    areaAcre = area.acre,
-                    createdAt = repo.nowIso()
+                    plotCode = code, name = finalName, crop = crop,
+                    areaBigha = area.bigha, areaAcre = area.acre, createdAt = repo.nowIso()
                 )
             )
             repo.saveFarm(
                 FarmEntity(
-                    name = finalName,
-                    crop = crop,
+                    name = finalName, crop = crop,
                     areaBigha = area.bigha.coerceAtLeast(0.1),
-                    areaAcre = area.acre,
-                    areaHectare = area.hectare,
-                    areaSqm = area.sqm,
-                    plotCode = code,
-                    source = "gps",
-                    createdAt = repo.nowIso()
+                    areaAcre = area.acre, areaHectare = area.hectare, areaSqm = area.sqm,
+                    plotCode = code, sowingDate = sowingDate.trim(), notes = notes.trim(),
+                    polygonJson = polyJson, perimeterM = area.perimeterM,
+                    source = "gps", createdAt = repo.nowIso()
                 )
             )
             showToast(if (prefs.value.lang == "en") "Farm & Plot QR saved offline" else "खेत व Plot QR ऑफ़लाइन सेव हुआ")
@@ -390,25 +586,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Token
     fun createLocalToken(
-        crop: String,
-        landArea: Double,
-        unit: String,
-        fertilizerName: String,
-        bags: Int,
-        dealer: DealerInfo
+        crop: String, landArea: Double, unit: String, fertilizerName: String, bags: Int, dealer: DealerInfo
     ): TokenEntity {
         val entry = TokenEntity(
             tokenCode = "LOCAL-${(100000..999999).random()}",
             farmerName = prefs.value.farmerName.ifBlank { if (prefs.value.lang == "en") "Farmer" else "किसान" },
-            crop = crop,
-            landArea = landArea,
-            unit = unit,
-            fertilizerName = fertilizerName,
-            bags = max(1, bags),
-            dealerName = dealer.name,
-            dealerAddress = dealer.address,
-            status = "स्थानीय टोकन",
-            createdAt = repo.nowIso()
+            crop = crop, landArea = landArea, unit = unit, fertilizerName = fertilizerName,
+            bags = max(1, bags), dealerName = dealer.name, dealerAddress = dealer.address,
+            status = "स्थानीय टोकन", createdAt = repo.nowIso()
         )
         viewModelScope.launch {
             repo.saveToken(entry)
@@ -423,11 +608,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val newPost = CommunityPost(
             id = "c_${System.currentTimeMillis()}",
             author = prefs.value.farmerName.ifBlank { if (prefs.value.lang == "en") "Farmer" else "किसान" },
-            village = _locationName.value,
-            crop = crop,
-            title = title.trim(),
-            body = body.trim(),
-            photoPath = photoPath,
+            village = _locationName.value, crop = crop,
+            title = title.trim(), body = body.trim(), photoPath = photoPath,
             createdAt = repo.nowIso()
         )
         _posts.value = listOf(newPost) + _posts.value
@@ -439,9 +621,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (clean.isBlank()) return
         val author = prefs.value.farmerName.ifBlank { if (prefs.value.lang == "en") "Farmer" else "किसान" }
         _posts.value = _posts.value.map { p ->
-            if (p.id == postId) {
-                p.copy(replies = p.replies + CommunityReply("r_${System.currentTimeMillis()}", author, clean))
-            } else p
+            if (p.id == postId) p.copy(replies = p.replies + CommunityReply("r_${System.currentTimeMillis()}", author, clean))
+            else p
         }
     }
 
@@ -472,9 +653,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showToast(if (prefs.value.lang == "en") "Started new chat" else "नई चैट शुरू हुई")
     }
 
-    fun markAllNotificationsRead() = viewModelScope.launch {
-        repo.markAllNotificationsRead()
-    }
+    fun markAllNotificationsRead() = viewModelScope.launch { repo.markAllNotificationsRead() }
 
     override fun onCleared() {
         super.onCleared()

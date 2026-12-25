@@ -44,7 +44,10 @@ import com.ramagro.ai.R
 import com.ramagro.ai.data.local.FarmEntity
 import com.ramagro.ai.data.model.AgriArticle
 import com.ramagro.ai.data.model.MandiItem
+import com.ramagro.ai.data.model.PestRadarReport
+import com.ramagro.ai.data.model.PestReportCategory
 import com.ramagro.ai.data.model.WeatherData
+import com.ramagro.ai.data.model.WeatherLoadStatus
 import com.ramagro.ai.ui.components.*
 import com.ramagro.ai.ui.theme.AgroTheme
 import com.ramagro.ai.ui.theme.DevanagariFontFamily
@@ -70,6 +73,7 @@ fun HomeScreen(
     locationName: String,
     weather: WeatherData,
     savedFarms: List<FarmEntity>,
+    radarReports: List<PestRadarReport>,
     mandiItems: List<MandiItem>,
     articles: List<AgriArticle>,
     unreadCount: Int,
@@ -106,11 +110,7 @@ fun HomeScreen(
 
     val summary = GeoMath.buildHonestWeatherSummary(
         location = locationName,
-        temp = weather.temp,
-        wind = weather.wind,
-        rainProb = weather.rainProb,
-        soilMoisture = weather.soilMoisture,
-        source = weather.source,
+        weather = weather,
         lang = lang
     )
 
@@ -119,20 +119,20 @@ fun HomeScreen(
         hour >= 20 || hour < 5 -> c.wxNightBg
         weather.condition.contains("बारिश") || weather.condition.contains("Rain", true) -> c.wxRainBg
         weather.condition.contains("बादल") || weather.condition.contains("Cloud", true) || weather.condition.contains("कोहरा") -> c.wxCloudyBg
-        weather.temp >= 28 -> c.wxSunnyBg
+        (weather.temp ?: 0) >= 28 -> c.wxSunnyBg
         else -> c.wxClearBg
     }
     val wxFg = if (hour >= 20 || hour < 5) c.wxNightFg else c.text
 
     val services = listOf(
         ServiceTile("farms", "मेरा खेत", "My Farms", Icons.Default.Agriculture, c.greenTint, c.primary) { onNavigate("farms") },
+        ServiceTile("radar", "कीट/रोग रडार", "Pest Radar", Icons.Default.Radar, c.peach, c.warning) { onNavigate("radar") },
         ServiceTile("calc", "खाद गणना", "Fertilizer", Icons.Default.Calculate, c.yellowCard, c.warning) { onNavigate("calculator") },
-        ServiceTile("grain", "दाना हिसाब", "Seed Calc", Icons.Default.Grass, c.greenTint, c.primary) { onNavigate("grain") },
+        ServiceTile("grain", "दाना हिसाब", "Seed Calc", Icons.Default.Grass, c.greenTint, c.primary) { onNavigate("graincalc") },
         ServiceTile("weather", "मौसम", "Weather", Icons.Default.WbSunny, c.skyCard, c.info) { onNavigate("weather") },
         ServiceTile("mandi", "मंडी भाव", "Mandi", Icons.AutoMirrored.Filled.TrendingUp, c.greenTint, c.primary) { onOpenMandi() },
         ServiceTile("token", "खाद टोकन", "QR Token", Icons.Default.QrCode2, c.skyCard, c.info) { onNavigate("token") },
-        ServiceTile("schemes", "योजनाएँ", "Schemes", Icons.Default.AccountBalance, c.yellowCard, c.warning) { onNavigate("schemes") },
-        ServiceTile("dealers", "डीलर", "Dealers", Icons.Default.Store, c.peach, c.warning) { onNavigate("dealers") }
+        ServiceTile("schemes", "योजनाएँ", "Schemes", Icons.Default.AccountBalance, c.yellowCard, c.warning) { onNavigate("schemes") }
     )
 
     val heroPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_hero_farm) else null
@@ -294,7 +294,13 @@ fun HomeScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(locationName, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = wxFg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "${weather.source} · ${if (weather.live) t("ताज़ा", "Live") else t("सहेजा गया", "Cached")}",
+                                when {
+                                    weather.status == WeatherLoadStatus.LOADING -> t("मौसम लोड हो रहा है…", "Loading forecast…")
+                                    weather.status == WeatherLoadStatus.ERROR -> t("ऑफ़लाइन / अनुपलब्ध", "Offline / unavailable")
+                                    weather.isStale -> "${weather.source} · ${t("पुराना कैश", "Stale Cache")}"
+                                    weather.fallbackUsed -> "${weather.source} · ${t("बैकअप लाइव", "Fallback")}"
+                                    else -> "${weather.source} · ${t("ताज़ा", "Live")}"
+                                },
                                 fontSize = 10.5.sp,
                                 color = wxFg.copy(alpha = 0.72f),
                                 maxLines = 1,
@@ -337,27 +343,35 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         WeatherGlyph(weather.condition, size = 38.dp)
                         Column {
-                            Text("${weather.temp}°C", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = wxFg)
+                            Text(weather.temp?.let { "$it°C" } ?: "—", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = wxFg)
                             Text(
-                                "${weather.condition} · ${t("महसूस ${weather.feelsLike}°", "Feels ${weather.feelsLike}°")}",
+                                "${weather.condition.ifBlank { t("डेटा लंबित", "Pending") }} · ${weather.feelsLike?.let { t("महसूस $it°", "Feels $it°") } ?: "—"}",
                                 fontSize = 12.sp,
                                 color = wxFg.copy(alpha = 0.85f)
                             )
                         }
                     }
                     StatusBadge(
-                        text = if (weather.sprayOk) t("स्प्रे अनुकूल", "Spray Ready") else t("हवा/बारिश सावधानी", "Wind/Rain Caution"),
-                        tone = if (weather.sprayOk) BadgeTone.SUCCESS else BadgeTone.WARNING
+                        text = when (weather.sprayOk) {
+                            true -> t("स्प्रे अनुकूल*", "Spray OK*")
+                            false -> t("हवा/बारिश सावधानी", "Wind/Rain Caution")
+                            null -> t("अज्ञात", "Unknown")
+                        },
+                        tone = when (weather.sprayOk) {
+                            true -> BadgeTone.SUCCESS
+                            false -> BadgeTone.WARNING
+                            null -> BadgeTone.NEUTRAL
+                        }
                     )
                 }
 
                 Spacer(Modifier.height(10.dp))
                 if (wxTab == 0) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        WeatherMetric(Icons.Default.WaterDrop, t("नमी", "Humidity"), "${weather.humidity}%", wxFg)
-                        WeatherMetric(Icons.Default.Air, t("हवा", "Wind"), "${weather.wind} km/h", wxFg)
-                        WeatherMetric(Icons.Default.Grass, t("मिट्टी", "Soil"), weather.soilMoisture?.let { "$it%" } ?: "—", wxFg)
-                        WeatherMetric(Icons.Default.Umbrella, t("बारिश", "Rain"), "${weather.rainProb}%", wxFg)
+                        WeatherMetric(Icons.Default.WaterDrop, t("नमी", "Humidity"), weather.humidity?.let { "$it%" } ?: "—", wxFg)
+                        WeatherMetric(Icons.Default.Air, t("हवा", "Wind"), weather.wind?.let { "$it km/h" } ?: "—", wxFg)
+                        WeatherMetric(Icons.Default.Grass, t("मिट्टी*", "Soil*"), weather.soilMoisture?.let { "$it%" } ?: "—", wxFg)
+                        WeatherMetric(Icons.Default.Umbrella, t("बारिश", "Rain"), weather.rainProb?.let { "$it%" } ?: t("अज्ञात", "N/A"), wxFg)
                     }
                 } else {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -365,7 +379,7 @@ fun HomeScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                                 Text(d.day, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = wxFg)
                                 Text("${d.max}°/${d.min}°", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = wxFg)
-                                Text("${d.rainProb}% ${t("बारिश", "rain")}", fontSize = 10.sp, color = wxFg.copy(alpha = 0.8f))
+                                Text(d.rainProb?.let { "$it% ${t("बारिश", "rain")}" } ?: (d.rainMm?.let { "${it}mm" } ?: "—"), fontSize = 10.sp, color = wxFg.copy(alpha = 0.8f))
                             }
                         }
                     }
@@ -651,19 +665,32 @@ fun HomeScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(t("आज की सलाह", "Today's Advice"), style = MaterialTheme.typography.titleMedium, color = c.text)
                     Text(
-                        if (weather.sprayOk) t("हवा कम है — सुबह छिड़काव हेतु मौसम उपयुक्त।", "Calm wind — suitable for morning spray.")
-                        else t("तेज़ हवा/बारिश संभावना — सिंचाई व स्प्रे जांचें।", "Check wind/rain before field operations."),
+                        when (weather.sprayOk) {
+                            true -> t("मौसम अनुकूल दिख रहा है — दवा लेबल जाँचें।", "Forecast favourable — check label.")
+                            false -> t("तेज़ हवा/बारिश/गर्मी — स्प्रे टालें।", "Wind/rain/heat risk — hold spray.")
+                            null -> t("मौसम डेटा उपलब्ध होने पर जांचें।", "Check once forecast loads.")
+                        },
                         fontSize = 12.sp, color = c.text2
                     )
                 }
-                RaCard(modifier = Modifier.weight(1f), containerColor = c.skyCard, onClick = { onNavigate("farms") }) {
-                    Icon(Icons.Default.Checklist, contentDescription = null, tint = c.info, modifier = Modifier.size(19.dp))
+                RaCard(modifier = Modifier.weight(1f), containerColor = c.skyCard, onClick = { onNavigate("radar") }) {
+                    Icon(Icons.Default.Radar, contentDescription = null, tint = c.info, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(t("आज के काम", "Today's Tasks"), style = MaterialTheme.typography.titleMedium, color = c.text)
+                    Text(t("आसपास के कीट एवं रोग", "Pest & Disease Radar"), style = MaterialTheme.typography.titleMedium, color = c.text)
+                    val wxRiskCount = radarReports.count { it.category == PestReportCategory.WEATHER_RISK }
+                    val userCount = radarReports.count { it.category == PestReportCategory.UNVERIFIED_FARMER }
                     Text(
-                        primaryFarm?.let { "${it.name}: ${t("फ़सल व नमी जाँच करें।", "Inspect crop & moisture.")}" }
-                            ?: t("अपना पहला खेत और बुवाई तारीख जोड़ें।", "Add your first farm and sowing date."),
-                        fontSize = 12.sp, color = c.text2
+                        when {
+                            wxRiskCount > 0 || userCount > 0 -> t(
+                                "$userCount स्थानीय अवलोकन · $wxRiskCount मौसम जोखिम (सरकारी API बंद)",
+                                "$userCount local obs. · $wxRiskCount wx risks (no official API)"
+                            )
+                            else -> t(
+                                "सरकारी लाइव API जुड़ा नहीं है — पोर्टल व स्थानीय रिपोर्ट देखें।",
+                                "Official live API not connected — view portals & log locally."
+                            )
+                        },
+                        fontSize = 11.5.sp, color = c.text2
                     )
                 }
             }

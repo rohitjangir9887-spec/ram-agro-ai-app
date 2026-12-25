@@ -57,8 +57,18 @@ fun GrainCalcScreen(
     val expectedPlants = (totalSeeds * (seedSpec.germPct / 100.0)).roundToInt()
 
     val waterArea = (waterBigha.toDoubleOrNull() ?: 1.0).coerceAtLeast(0.1)
+    val waterWeatherReady = weather.temp != null
     val waterBudget = remember(waterCrop, waterArea, weather) {
-        GeoMath.estimateWaterBudget(waterCrop, waterArea, weather.temp, weather.rainMm, weather.soilMoisture)
+        weather.temp?.let { t ->
+            GeoMath.estimateWaterBudget(
+                crop = waterCrop,
+                areaBigha = waterArea,
+                temp = t,
+                rainMm = weather.rainMm ?: 0.0,
+                soilMoisture = weather.soilMoisture,
+                et0Override = weather.et0Mm
+            )
+        }
     }
 
     val convBigha = (bighaInput.toDoubleOrNull() ?: 1.0).coerceAtLeast(0.0)
@@ -156,23 +166,40 @@ fun GrainCalcScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Spacer(Modifier.height(10.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (waterBudget.irrigateNow) c.warningBg else c.successBg)
-                                    .padding(12.dp)
-                            ) {
-                                Text(
-                                    text = waterBudget.note,
-                                    fontSize = 13.sp,
-                                    color = if (waterBudget.irrigateNow) c.warning else c.success,
-                                    fontWeight = FontWeight.Medium
-                                )
+                            if (waterBudget != null && waterWeatherReady) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (waterBudget.irrigateNow) c.warningBg else c.successBg)
+                                        .padding(12.dp)
+                                ) {
+                                    Text(
+                                        text = waterBudget.note,
+                                        fontSize = 13.sp,
+                                        color = if (waterBudget.irrigateNow) c.warning else c.success,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                MetricRow("Kc / ET0", "${waterBudget.kc} / ${waterBudget.et0} mm")
+                                MetricRow(if (en) "Daily Water Need" else "दैनिक पानी आवश्यकता", "${GeoMath.formatInr(waterBudget.litersPerDay)} L")
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(c.surface2)
+                                        .padding(12.dp)
+                                ) {
+                                    Text(
+                                        text = if (en) "Live weather data is not available yet — refresh Weather to compute a model-based irrigation estimate."
+                                        else "ताज़ा मौसम डेटा अभी उपलब्ध नहीं है — जल अनुमान के लिए मौसम स्क्रीन से डेटा रिफ्रेश करें।",
+                                        fontSize = 12.5.sp,
+                                        color = c.text2
+                                    )
+                                }
                             }
-                            Spacer(Modifier.height(8.dp))
-                            MetricRow("Kc / ET0", "${waterBudget.kc} / ${waterBudget.et0} mm")
-                            MetricRow(if (en) "Daily Water Need" else "दैनिक पानी आवश्यकता", "${GeoMath.formatInr(waterBudget.litersPerDay)} L")
                         }
                     }
                     item {

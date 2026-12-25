@@ -95,6 +95,9 @@ interface NotificationDao {
     @Query("SELECT COUNT(*) FROM notifications")
     suspend fun countNotifications(): Int
 
+    @Query("SELECT COUNT(*) FROM notifications WHERE dedupeKey = :key")
+    suspend fun countByDedupeKey(key: String): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<NotificationEntity>)
 
@@ -134,3 +137,22 @@ interface WeatherCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putCache(cache: WeatherCacheEntity)
 }
+
+@Dao
+interface PestReportDao {
+    @Query("SELECT * FROM pest_reports ORDER BY observationDate DESC, createdAt DESC")
+    fun observeReports(): Flow<List<PestReportEntity>>
+
+    @Query("SELECT * FROM pest_reports WHERE crop = :crop AND pestOrDisease = :issue AND observationDate = :date LIMIT 1")
+    suspend fun findDuplicate(crop: String, issue: String, date: String): PestReportEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReport(report: PestReportEntity)
+
+    @Query("UPDATE pest_reports SET symptoms = :symptoms, severity = :severity, revisionNote = :note, lastUpdatedDate = :updated WHERE id = :id")
+    suspend fun updateReport(id: String, symptoms: String, severity: String, note: String, updated: String)
+
+    @Query("DELETE FROM pest_reports WHERE id = :id")
+    suspend fun deleteReport(id: String)
+}
+

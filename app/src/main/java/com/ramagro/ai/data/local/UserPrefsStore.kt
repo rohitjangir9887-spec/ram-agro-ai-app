@@ -2,6 +2,7 @@ package com.ramagro.ai.data.local
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -20,9 +21,14 @@ class UserPrefsStore(private val context: Context) {
         val FARMER_NAME = stringPreferencesKey("farmer_name")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val WEATHER_ALERT = booleanPreferencesKey("weather_alert")
+        val DISEASE_ALERT = booleanPreferencesKey("disease_alert")
+        val GBIF_ENABLED = booleanPreferencesKey("gbif_enabled")
+        val BIGHA_TYPE = stringPreferencesKey("bigha_type")
+        val CUSTOM_BIGHA_SQM = doublePreferencesKey("custom_bigha_sqm")
         val FAVORITES = stringSetPreferencesKey("favorites")
         val SAVED_SCHEMES = stringSetPreferencesKey("saved_schemes")
         val POST_LIKES = stringSetPreferencesKey("post_likes")
+        val SAVED_LOCATIONS_JSON = stringPreferencesKey("saved_locations_json")
         val BACKEND_URL = stringPreferencesKey("backend_url")
         val NIM_API_KEY = stringPreferencesKey("nim_api_key")
         val NIM_MODEL = stringPreferencesKey("nim_model")
@@ -37,9 +43,14 @@ class UserPrefsStore(private val context: Context) {
             farmerName = p[Keys.FARMER_NAME] ?: "",
             themeMode = theme,
             weatherAlert = p[Keys.WEATHER_ALERT] ?: false,
+            diseaseAlert = p[Keys.DISEASE_ALERT] ?: false,
+            gbifEnabled = p[Keys.GBIF_ENABLED] ?: false,
+            bighaType = p[Keys.BIGHA_TYPE] ?: "pucca",
+            customBighaSqm = p[Keys.CUSTOM_BIGHA_SQM] ?: 2529.285,
             favorites = p[Keys.FAVORITES] ?: emptySet(),
             savedSchemes = p[Keys.SAVED_SCHEMES] ?: emptySet(),
             postLikes = p[Keys.POST_LIKES] ?: emptySet(),
+            savedLocationsJson = p[Keys.SAVED_LOCATIONS_JSON] ?: "",
             backendUrl = p[Keys.BACKEND_URL] ?: "",
             nimApiKey = p[Keys.NIM_API_KEY] ?: "",
             nimModel = p[Keys.NIM_MODEL] ?: "nvidia/nemotron-nano-12b-v2-vl"
@@ -64,6 +75,25 @@ class UserPrefsStore(private val context: Context) {
 
     suspend fun setWeatherAlert(enabled: Boolean) {
         context.dataStore.edit { it[Keys.WEATHER_ALERT] = enabled }
+    }
+
+    suspend fun setDiseaseAlert(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DISEASE_ALERT] = enabled }
+    }
+
+    suspend fun setGbifEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.GBIF_ENABLED] = enabled }
+    }
+
+    suspend fun setBighaConfig(type: String, customSqm: Double) {
+        context.dataStore.edit {
+            it[Keys.BIGHA_TYPE] = type
+            it[Keys.CUSTOM_BIGHA_SQM] = customSqm.coerceIn(500.0, 10000.0)
+        }
+    }
+
+    suspend fun setSavedLocationsJson(jsonStr: String) {
+        context.dataStore.edit { it[Keys.SAVED_LOCATIONS_JSON] = jsonStr }
     }
 
     suspend fun toggleFavorite(key: String) {

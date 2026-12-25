@@ -15,6 +15,9 @@ data class FarmEntity(
     val plotCode: String = "",
     val sowingDate: String = "",
     val source: String = "manual",
+    val notes: String = "",
+    val polygonJson: String = "",
+    val perimeterM: Int = 0,
     val createdAt: String
 )
 
@@ -103,6 +106,7 @@ data class NotificationEntity(
     val type: String,
     val title: String,
     val body: String,
+    val dedupeKey: String = "",
     val isRead: Boolean = false,
     val createdAt: String
 )
@@ -131,5 +135,35 @@ data class FaqEntity(
 data class WeatherCacheEntity(
     @PrimaryKey val key: String,
     val dataJson: String,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val expiresAt: Long = 0L,
+    val lastModifiedHeader: String = "",
+    val etagHeader: String = ""
+)
+
+@Entity(tableName = "pest_reports")
+data class PestReportEntity(
+    @PrimaryKey val id: String,
+    val category: String, // VERIFIED_OFFICIAL, UNVERIFIED_FARMER, WEATHER_RISK
+    val crop: String,
+    val pestOrDisease: String,
+    val symptoms: String,
+    val cropStage: String,
+    val severity: String,
+    val observationDate: String,
+    val lastUpdatedDate: String,
+    val locationLabel: String,
+    val approxLat: Double?,
+    val approxLng: Double?,
+    val isDistrictLevelOnly: Boolean,
+    val source: String,
+    val sourceUrl: String,
+    val verificationNote: String,
+    val photoPath: String,
+    val guidance: String,
+    val naturalAlternative: String,
+    val isUserOwned: Boolean,
+    val consentGiven: Boolean,
+    val revisionNote: String,
+    val createdAt: String
 )

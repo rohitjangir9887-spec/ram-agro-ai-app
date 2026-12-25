@@ -13,45 +13,97 @@ data class TreatmentOption(
 )
 
 @Serializable
+enum class WeatherLoadStatus { LOADING, READY, ERROR, EMPTY }
+
+@Serializable
+data class WeatherHour(
+    val timeIso: String,
+    val hourLabel: String,
+    val temp: Int,
+    val humidity: Int?,
+    val windKmh: Int?,
+    val windGustKmh: Int?,
+    val windDirDeg: Int?,
+    val rainMm: Double?,
+    val rainProb: Int?,
+    val cloudCover: Int?,
+    val uvIndex: Double?,
+    val icon: String,
+    val sprayStatus: String, // "suitable", "caution", "avoid", "unknown"
+    val sprayReason: String
+)
+
+@Serializable
 data class WeatherDay(
+    val dateIso: String = "",
     val day: String,
     val max: Int,
     val min: Int,
-    val rainProb: Int,
+    val rainProb: Int? = null,
+    val rainMm: Double? = null,
+    val et0Mm: Double? = null,
+    val windMaxKmh: Int? = null,
+    val uvMax: Double? = null,
     val icon: String
 )
 
 @Serializable
+data class WeatherWarning(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val severity: String, // "low", "moderate", "high"
+    val isOfficialImd: Boolean = false,
+    val source: String
+)
+
+@Serializable
 data class WeatherData(
-    val temp: Int = 22,
-    val feelsLike: Int = 21,
-    val humidity: Int = 48,
-    val wind: Int = 8,
-    val rainMm: Double = 0.0,
-    val rainProb: Int = 8,
-    val soilMoisture: Int? = null,
-    val condition: String = "साफ़ आसमान",
-    val maxTemp: Int = 23,
-    val minTemp: Int = 11,
+    val status: WeatherLoadStatus = WeatherLoadStatus.LOADING,
+    val temp: Int? = null,
+    val feelsLike: Int? = null,
+    val humidity: Int? = null,
+    val wind: Int? = null,
+    val windGust: Int? = null,
+    val windDirDeg: Int? = null,
+    val rainMm: Double? = null,
+    val rainProb: Int? = null, // null when provider does not supply probability (never fabricated!)
+    val cloudCover: Int? = null,
+    val visibilityKm: Double? = null,
+    val uvIndex: Double? = null,
+    val pressureHpa: Int? = null,
+    val et0Mm: Double? = null,
+    val soilMoisture: Int? = null, // model estimate % at 0-1cm
+    val soilMoistureDeep: Int? = null, // model estimate % at 3-9cm / 9-27cm
+    val soilTempC: Double? = null, // model estimate °C
+    val condition: String = "",
+    val maxTemp: Int? = null,
+    val minTemp: Int? = null,
     val sunrise: String = "—",
     val sunset: String = "—",
-    val sprayOk: Boolean = true,
-    val forecast: List<WeatherDay> = defaultForecast(),
-    val source: String = "Cached default (MET Norway pending)",
+    val sprayOk: Boolean? = null,
+    val hourly: List<WeatherHour> = emptyList(),
+    val forecast: List<WeatherDay> = emptyList(),
+    val warnings: List<WeatherWarning> = emptyList(),
+    val source: String = "",
+    val attribution: String = "",
+    val fallbackUsed: Boolean = false,
     val updatedAt: String = "",
-    val live: Boolean = false
-) {
-    companion object {
-        fun defaultForecast() = listOf(
-            WeatherDay("गुरु", 26, 11, 0, "fog"),
-            WeatherDay("शुक्र", 26, 12, 0, "fog"),
-            WeatherDay("शनि", 24, 10, 35, "rain"),
-            WeatherDay("रवि", 23, 9, 10, "fog"),
-            WeatherDay("सोम", 19, 8, 0, "sun"),
-            WeatherDay("मंगल", 22, 9, 0, "sun")
-        )
-    }
-}
+    val updatedAtIst: String = "",
+    val cacheExpiresAtMillis: Long = 0L,
+    val validUntilIst: String = "",
+    val isStale: Boolean = false,
+    val live: Boolean = false,
+    val errorMessage: String = ""
+)
+
+@Serializable
+data class SavedLocation(
+    val id: String,
+    val name: String,
+    val lat: Double,
+    val lng: Double
+)
 
 data class CropNpk(
     val id: String,
@@ -74,14 +126,43 @@ data class BighaPreset(
     val sqm: Double
 )
 
-data class OutbreakAlert(
-    val id: String,
-    val name: String,
+data class RegionPreset(
+    val state: String,
+    val district: String,
     val village: String,
-    val dist: String,
-    val severity: String,
     val lat: Double,
     val lng: Double
+)
+
+enum class PestReportCategory {
+    VERIFIED_OFFICIAL,   // A: Verified official/expert surveillance report
+    UNVERIFIED_FARMER,   // B: Unverified farmer observation / suspected AI scan
+    WEATHER_RISK         // C: Weather-based estimated pest/disease risk
+}
+
+data class PestRadarReport(
+    val id: String,
+    val category: PestReportCategory,
+    val crop: String,
+    val pestOrDisease: String,
+    val symptoms: String,
+    val cropStage: String,
+    val severity: String, // "low", "moderate", "high"
+    val observationDate: String,
+    val lastUpdatedDate: String,
+    val locationLabel: String, // District/Block/Village (never exact private farm address)
+    val approxLat: Double? = null, // Fuzzed (~1 km grid) or null for district-level reports
+    val approxLng: Double? = null,
+    val isDistrictLevelOnly: Boolean = false,
+    val source: String,
+    val sourceUrl: String = "",
+    val verificationNote: String = "",
+    val photoPath: String = "",
+    val guidance: String = "",
+    val naturalAlternative: String = "",
+    val isUserOwned: Boolean = false,
+    val consentGiven: Boolean = false,
+    val revisionNote: String = ""
 )
 
 data class MandiItem(
@@ -192,16 +273,27 @@ data class ScanReport(
     val createdAt: String
 )
 
+@Serializable
 data class GeoPoint(
     val lat: Double,
     val lng: Double
+)
+
+data class PolygonValidationResult(
+    val isValid: Boolean,
+    val hasDuplicates: Boolean,
+    val isSelfIntersecting: Boolean,
+    val hasInvalidCoords: Boolean,
+    val message: String
 )
 
 data class FieldAreaResult(
     val sqm: Int,
     val acre: Double,
     val hectare: Double,
-    val bigha: Double
+    val bigha: Double,
+    val perimeterM: Int = 0,
+    val bighaLabel: String = "पक्का बीघा"
 )
 
 data class WaterBudgetResult(
@@ -215,8 +307,13 @@ data class WaterBudgetResult(
 
 data class NasaRainResult(
     val days: Int,
+    val startDate: String = "",
+    val endDate: String = "",
     val totalRainMm: Double,
     val avgRainMm: Double,
+    val avgSolarMj: Double? = null,
+    val avgTempMax: Double? = null,
+    val avgTempMin: Double? = null,
     val source: String
 )
 
@@ -224,7 +321,9 @@ data class SoilGridsResult(
     val ph: Double?,
     val soc: Double?,
     val clay: Double?,
+    val silt: Double? = null,
     val sand: Double?,
+    val depthLabel: String = "0–5 cm",
     val source: String
 )
 
@@ -273,10 +372,27 @@ data class UserPrefs(
     val farmerName: String = "",
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val weatherAlert: Boolean = false,
+    val diseaseAlert: Boolean = false,
+    val gbifEnabled: Boolean = false,
+    val bighaType: String = "pucca",
+    val customBighaSqm: Double = 2529.285,
     val favorites: Set<String> = emptySet(),
     val savedSchemes: Set<String> = emptySet(),
     val postLikes: Set<String> = emptySet(),
+    val savedLocationsJson: String = "",
     val backendUrl: String = "",
     val nimApiKey: String = "",
     val nimModel: String = "nvidia/nemotron-nano-12b-v2-vl"
+)
+
+data class GovAdapterStatus(
+    val id: String,
+    val name: String,
+    val enabledByDefault: Boolean,
+    val statusLabelHi: String,
+    val statusLabelEn: String,
+    val detailHi: String,
+    val detailEn: String,
+    val portalUrl: String,
+    val licenseNote: String
 )

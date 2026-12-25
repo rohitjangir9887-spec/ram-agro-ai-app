@@ -178,6 +178,7 @@ fun AllServicesScreen(
     val en = lang == "en"
     val services = listOf(
         Triple("scanner", if (en) "Crop Scanner" else "फ़सल स्कैनर", Icons.Default.QrCodeScanner),
+        Triple("radar", if (en) "Pest Radar" else "आसपास के कीट/रोग", Icons.Default.Radar),
         Triple("calculator", if (en) "Fertilizer Calc" else "खाद कैलकुलेटर", Icons.Default.Calculate),
         Triple("graincalc", if (en) "Seeds & Soil" else "बीज व मिट्टी", Icons.Default.Spa),
         Triple("token", if (en) "QR Token" else "खाद QR टोकन", Icons.Default.QrCode2),
