@@ -1,0 +1,187 @@
+package com.ramagro.ai.data.repository
+
+import com.ramagro.ai.data.local.*
+import com.ramagro.ai.data.model.*
+import com.ramagro.ai.data.remote.ZeroCostApiService
+import com.ramagro.ai.data.seed.AgriData
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+class AgriRepository(
+    private val db: RamAgroDatabase,
+    val prefs: UserPrefsStore,
+    val api: ZeroCostApiService
+) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    val farmsFlow: Flow<List<FarmEntity>> = db.farmDao().observeFarms()
+    val diaryFlow: Flow<List<DiaryEntity>> = db.diaryDao().observeDiary()
+    val plotsFlow: Flow<List<PlotEntity>> = db.plotDao().observePlots()
+    val tokensFlow: Flow<List<TokenEntity>> = db.tokenDao().observeTokens()
+    val calculationsFlow: Flow<List<CalculationEntity>> = db.calculationDao().observeCalculations()
+    val notificationsFlow: Flow<List<NotificationEntity>> = db.notificationDao().observeNotifications()
+    val unreadCountFlow: Flow<Int> = db.notificationDao().observeUnreadCount()
+    val chatsFlow: Flow<List<ChatEntity>> = db.chatDao().observeChats()
+
+    val reportsFlow: Flow<List<ScanReport>> = db.reportDao().observeReports().map { list ->
+        list.mapNotNull { it.toModel() }
+    }
+
+    suspend fun ensureSeeded() {
+        if (db.faqDao().countFaq() == 0) {
+            db.faqDao().insertAll(AgriData.CERTIFIED_FAQ_SEED)
+        }
+        if (db.notificationDao().countNotifications() == 0) {
+            val now = nowIso()
+            db.notificationDao().insertAll(
+                listOf(
+                    NotificationEntity(
+                        type = "weather",
+                        title = "मौसम जाँच उपलब्ध",
+                        body = "अपनी लोकेशन के लिए ताज़ा MET Norway मौसम और स्प्रे समय जाँचें।",
+                        isRead = false,
+                        createdAt = now
+                    ),
+                    NotificationEntity(
+                        type = "tip",
+                        title = "फ़सल जाँच सुरक्षा",
+                        body = "गलत पहचान से बचने के लिए स्कैन करने से पहले हमेशा सही फ़सल चुनें।",
+                        isRead = false,
+                        createdAt = now
+                    )
+                )
+            )
+        }
+        if (db.reportDao().countReports() == 0) {
+            db.reportDao().insertReports(AgriData.INITIAL_REPORTS.map { it.toEntity() })
+        }
+    }
+
+    suspend fun saveFarm(farm: FarmEntity): Long = db.farmDao().insertFarm(farm)
+    suspend fun deleteFarm(id: Long) = db.farmDao().deleteFarm(id)
+
+    suspend fun saveDiary(entry: DiaryEntity): Long = db.diaryDao().insertEntry(entry)
+    suspend fun deleteDiary(id: Long) = db.diaryDao().deleteEntry(id)
+
+    suspend fun savePlot(plot: PlotEntity): Long = db.plotDao().insertPlot(plot)
+    suspend fun saveGrainLog(log: GrainLogEntity): Long = db.grainLogDao().insertLog(log)
+    suspend fun saveToken(token: TokenEntity): Long = db.tokenDao().insertToken(token)
+    suspend fun saveCalculation(calc: CalculationEntity): Long = db.calculationDao().insertCalculation(calc)
+
+    suspend fun saveReport(report: ScanReport) {
+        val withId = report.copy(
+            id = report.id.ifBlank { "rep_${System.currentTimeMillis()}" },
+            createdAt = report.createdAt.ifBlank { nowIso() }
+        )
+        db.reportDao().insertReport(withId.toEntity())
+    }
+
+    suspend fun deleteReport(id: String) = db.reportDao().deleteReport(id)
+    suspend fun markAllNotificationsRead() = db.notificationDao().markAllRead()
+
+    suspend fun addChatMessage(role: String, text: String, source: String = "") {
+        db.chatDao().insertChat(ChatEntity(role = role, text = text, source = source, createdAt = nowIso()))
+    }
+
+    suspend fun clearChats() = db.chatDao().clearChats()
+
+    suspend fun searchOfflineFaq(query: String): List<FaqEntity> {
+        ensureSeeded()
+        val all = db.faqDao().getAllFaq().ifEmpty { AgriData.CERTIFIED_FAQ_SEED }
+            .distinctBy { "${it.crop}|${it.topic}" }
+        val q = query.trim().lowercase(Locale.ROOT)
+        if (q.isBlank()) return all.take(4)
+        val tokens = q.split(Regex("[\\s,।?]+")).filter { it.isNotBlank() }
+        return all.map { item ->
+            val hay = "${item.crop} ${item.topic} ${item.keywords} ${item.answer}".lowercase(Locale.ROOT)
+            val kw = item.keywords.lowercase(Locale.ROOT)
+            var score = 0
+            for (tok in tokens) {
+                if (hay.contains(tok)) score += if (kw.contains(tok)) 3 else 1
+            }
+            item to score
+        }.filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .take(3)
+            .map { it.first }
+    }
+
+    fun analyzePlantOffline(
+        category: String,
+        crop: String,
+        affectedPart: String,
+        imagePath: String,
+        location: String
+    ): ScanReport {
+        val cat = if (category == "plant") "disease" else category
+        val tpl = AgriData.SCAN_TEMPLATES[cat] ?: AgriData.SCAN_TEMPLATES.getValue("disease")
+        val cropSpecific = if (cat == "disease" && crop.isNotBlank()) AgriData.CROP_DISEASE_GUIDES[crop] else null
+        val finalCrop = crop.ifBlank { tpl.crop }
+        return ScanReport(
+            id = "rep_${System.currentTimeMillis()}",
+            crop = finalCrop,
+            category = cat,
+            diseaseName = cropSpecific?.diseaseName ?: tpl.diseaseName,
+            subtitle = "$finalCrop • ऑफ़लाइन ICAR संदर्भ (पुष्टि ज़रूरी)",
+            severity = tpl.severity,
+            affectedPart = affectedPart,
+            location = location,
+            imagePath = imagePath,
+            source = "offline_icar_guide",
+            chemical = cropSpecific?.chemical ?: tpl.chemical,
+            organic = cropSpecific?.organic ?: tpl.organic,
+            tips = cropSpecific?.tips ?: tpl.tips,
+            createdAt = nowIso()
+        )
+    }
+
+    fun nowIso(): String {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        sdf.timeZone = TimeZone.getTimeZone("UTC")
+        return sdf.format(Date())
+    }
+
+    fun todayDate(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    private fun ScanReport.toEntity() = ReportEntity(
+        id = id,
+        crop = crop,
+        category = category,
+        diseaseName = diseaseName,
+        subtitle = subtitle,
+        severity = severity,
+        affectedPart = affectedPart,
+        location = location,
+        imagePath = imagePath,
+        source = source,
+        chemicalJson = json.encodeToString(chemical),
+        organicJson = json.encodeToString(organic),
+        tipsJson = json.encodeToString(tips),
+        createdAt = createdAt
+    )
+
+    private fun ReportEntity.toModel(): ScanReport? = runCatching {
+        ScanReport(
+            id = id,
+            crop = crop,
+            category = category,
+            diseaseName = diseaseName,
+            subtitle = subtitle,
+            severity = severity,
+            affectedPart = affectedPart,
+            location = location,
+            imagePath = imagePath,
+            source = source,
+            chemical = json.decodeFromString(chemicalJson),
+            organic = json.decodeFromString(organicJson),
+            tips = json.decodeFromString(tipsJson),
+            createdAt = createdAt
+        )
+    }.getOrNull()
+}
